@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import ListingCard from '../../../components/ListingCard';
 import ListingFeed from '../../../components/ListingFeed';
 import ShopReviews from '../../../components/ShopReviews';
+import SaveButton from '../../../components/SaveButton';
 import Stars, { ratingLabel } from '../../../components/Stars';
 import { BottomNav, SiteFooter, SiteHeader } from '../../../components/SiteChrome';
 import { getFeatures, getShopReviews, getStorefront } from '../../../lib/catalogue';
@@ -41,6 +42,7 @@ export default async function ShopPage({ params }: Props) {
             )}
           </div>
           {storefront.verificationStatus === 'verified' && <span className="verified-badge">Verified seller</span>}
+          <SaveButton kind="shop" id={sellerId} returnTo={`/shop/${sellerId}`} />
         </header>
 
         {!listings.length && <div className="empty"><h3>No listings right now.</h3><p>This shop hasn’t listed anything yet.</p></div>}

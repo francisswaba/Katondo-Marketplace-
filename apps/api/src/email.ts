@@ -17,7 +17,7 @@ type Database = Pool | PoolClient;
 type Params = Record<string, string | number | null | undefined>;
 
 /** Who may switch an email off. Essential emails (security, help cases, account changes) always send. */
-type Preference = 'message_emails' | 'order_updates' | 'seller_activity_alerts';
+type Preference = 'message_emails' | 'order_updates' | 'seller_activity_alerts' | 'saved_item_emails';
 
 export type EmailTemplate =
   | 'support_reply' | 'support_resolved'
@@ -28,6 +28,7 @@ export type EmailTemplate =
   | 'seller_application_received' | 'seller_application_approved' | 'seller_application_rejected'
   | 'staff_access_granted' | 'staff_access_changed' | 'staff_access_removed'
   | 'order_placed' | 'order_received' | 'order_confirmed' | 'order_ready' | 'order_dispatched' | 'order_completed' | 'order_cancelled'
+  | 'welcome' | 'review_received' | 'review_hidden' | 'listing_sold_out' | 'saved_price_drop' | 'saved_back_in_stock'
   | 'email_test';
 
 const provider = () => (process.env.EMAIL_PROVIDER || 'acs').toLowerCase();
@@ -240,6 +241,48 @@ function compose(template: EmailTemplate, params: Params): Rendered {
         { p: `Order ${ref} for “${text(params.title)}” was cancelled${params.cancelledBy === 'buyer' ? ' by the buyer' : params.cancelledBy === 'seller' ? ' by the seller' : ''}.` },
         ...(params.reason ? [{ quote: text(params.reason) }] : []),
         { button: { label: 'See the order', href: orderUrl(params) } },
+      ] };
+    case 'welcome':
+      return { subject: 'Welcome to Katondo', blocks: [
+        { p: `Hi ${name},` },
+        { p: 'Welcome to Katondo, Zambia’s marketplace for buying and selling almost anything.' },
+        { p: 'Browse and buy from local sellers, save items for later, follow shops you like, and message sellers before you buy. To sell, apply from the Sell page: we check every seller before their shop goes live.' },
+        { button: { label: 'Start browsing', href: `${webUrl()}/browse` } },
+        { p: 'Pay sellers only when you’ve seen the item, and keep conversations on Katondo.' },
+      ] };
+    case 'review_received':
+      return { subject: `${firstName(params.from)} reviewed your order`, blocks: [
+        { p: `Hi ${name},` },
+        { p: params.bothDone === 'yes'
+          ? `${firstName(params.from)} has reviewed your order for “${text(params.title)}”. You’ve both reviewed, so both reviews are now visible.`
+          : `${firstName(params.from)} has reviewed your order for “${text(params.title)}”. Leave your review within 14 days. Both reviews are shown together once you’ve both reviewed, or when the 14 days are up.` },
+        { button: { label: params.bothDone === 'yes' ? 'See the order' : 'Leave your review', href: params.bothDone === 'yes' ? orderUrl(params) : `${orderUrl(params)}/review` } },
+      ] };
+    case 'review_hidden':
+      return { subject: 'Your review was hidden', blocks: [
+        { p: 'Hi,' },
+        { p: `Katondo staff hid your review of “${text(params.title)}” because it didn’t follow our rules:` },
+        { quote: text(params.reason) },
+        { p: 'If you think this was a mistake, open a help request and a different member of staff will look again.' },
+        { button: { label: 'Open a help request', href: `${webUrl()}/help/new` } },
+      ] };
+    case 'listing_sold_out':
+      return { subject: `“${text(params.title)}” is sold out`, blocks: [
+        { p: `Hi ${name},` },
+        { p: `The last “${text(params.title)}” has just been ordered, so it’s now hidden from browsing. If you have more, update the stock and it shows again; people who saved it are told it’s back.` },
+        { button: { label: 'Update your listings', href: `${webUrl()}/sell/listings` } },
+      ] };
+    case 'saved_price_drop':
+      return { optional: true, subject: `Price drop: ${text(params.title)}`, blocks: [
+        { p: 'Hi,' },
+        { p: `“${text(params.title)}”, which you saved, is now ${text(params.price)} (was ${text(params.was)}).` },
+        { button: { label: 'See the item', href: `${webUrl()}/listing/${encodeURIComponent(text(params.listingId))}` } },
+      ] };
+    case 'saved_back_in_stock':
+      return { optional: true, subject: `Back in stock: ${text(params.title)}`, blocks: [
+        { p: 'Hi,' },
+        { p: `“${text(params.title)}”, which you saved, is available again at ${text(params.price)}.` },
+        { button: { label: 'See the item', href: `${webUrl()}/listing/${encodeURIComponent(text(params.listingId))}` } },
       ] };
     case 'email_test':
       return { subject: 'Katondo email is working', blocks: [

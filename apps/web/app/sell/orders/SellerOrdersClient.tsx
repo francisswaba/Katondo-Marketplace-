@@ -1,11 +1,13 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
-import { openStatuses, sellerStatusLabels, type OrderSummary } from '../../../lib/orders';
+import { apiUrl } from '../../../lib/catalogue';
+import { money, openStatuses, sellerStatusLabels, type OrderSummary } from '../../../lib/orders';
 import { useSignedInUser } from '../../../lib/useSignedInUser';
 import { OrderList } from '../../orders/OrdersClient';
 
 type Delivery = { offers: boolean; area: string; feeMinor: number; minDays: number; maxDays: number };
+type Summary = { currency: string; completed: number; completedMinor: number; monthCompleted: number; monthMinor: number; open: number; cancelled: number };
 
 export default function SellerOrdersClient() {
   const { user, checked, api, signIn } = useSignedInUser();
@@ -14,12 +16,24 @@ export default function SellerOrdersClient() {
   const [fee, setFee] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [summary, setSummary] = useState<Summary | null>(null);
 
   useEffect(() => {
     if (!user) return;
     api<{ orders: OrderSummary[] }>('/api/seller/orders').then((payload) => setOrders(payload.orders)).catch((failure: Error) => setError(failure.message));
+    api<{ summary: Summary | null }>('/api/seller/sales-summary').then((payload) => setSummary(payload.summary)).catch(() => setSummary(null));
     api<{ delivery: Delivery }>('/api/seller/delivery').then((payload) => { setDelivery(payload.delivery); setFee(payload.delivery.feeMinor ? String(payload.delivery.feeMinor / 100) : ''); }).catch(() => setDelivery(null));
   }, [user, api]);
+
+  async function downloadHistory() {
+    if (!user) return;
+    const response = await fetch(`${apiUrl}/api/seller/orders/export`, { headers: { Authorization: `Bearer ${user.access_token}` } }).catch(() => null);
+    if (!response?.ok) { setError('Your sales history couldn’t be downloaded. Try again.'); return; }
+    const url = URL.createObjectURL(await response.blob());
+    const link = Object.assign(document.createElement('a'), { href: url, download: `katondo-sales-${new Date().toISOString().slice(0, 10)}.csv` });
+    link.click();
+    URL.revokeObjectURL(url);
+  }
 
   async function saveDelivery(event: FormEvent) {
     event.preventDefault();
@@ -31,8 +45,8 @@ export default function SellerOrdersClient() {
     } catch (failure) { setError((failure as Error).message); }
   }
 
-  if (checked && !user) return <div className="orders-empty"><h1>Shop orders</h1><p>Sign in to see your shop’s orders.</p><button className="button-primary" type="button" onClick={() => signIn('/sell/orders')}>Sign in</button></div>;
-  if (!orders) return <div className="orders-empty"><h1>Shop orders</h1><p>{error || 'Loading…'}</p></div>;
+  if (checked && !user) return <div className="orders-empty"><h1>Sales</h1><p>Sign in to see your shop’s orders.</p><button className="button-primary" type="button" onClick={() => signIn('/sell/orders')}>Sign in</button></div>;
+  if (!orders) return <div className="orders-empty"><h1>Sales</h1><p>{error || 'Loading…'}</p></div>;
 
   const open = orders.filter((order) => openStatuses.includes(order.status));
   const past = orders.filter((order) => !openStatuses.includes(order.status));
@@ -40,11 +54,23 @@ export default function SellerOrdersClient() {
 
   return (
     <div className="orders-wrap">
-      <h1>Shop orders</h1>
+      <div className="page-head-row"><h1>Sales</h1><a className="text-link" href="/sell/listings">Your listings</a></div>
+      {summary && summary.completed + summary.open > 0 && (
+        <div className="history-stats" aria-label="Sales summary">
+          <div><strong>{money(summary.monthMinor, summary.currency)}</strong><span>sold this month ({summary.monthCompleted} order{summary.monthCompleted === 1 ? '' : 's'})</span></div>
+          <div><strong>{money(summary.completedMinor, summary.currency)}</strong><span>sold in total ({summary.completed} order{summary.completed === 1 ? '' : 's'})</span></div>
+          <div><strong>{summary.open}</strong><span>in progress</span></div>
+        </div>
+      )}
       {waiting > 0 && <p className="order-placed"><strong>{waiting} new {waiting === 1 ? 'order needs' : 'orders need'} confirming.</strong> Orders you don’t confirm within 3 days are cancelled automatically.</p>}
       {!orders.length && <p className="orders-lede">No orders yet. When someone buys from your shop, it appears here and you get an email.</p>}
       {open.length > 0 && <><h2>To do</h2><OrderList orders={open} labels={sellerStatusLabels} showBuyer /></>}
-      {past.length > 0 && <><h2>Done</h2><OrderList orders={past} labels={sellerStatusLabels} showBuyer /></>}
+      {past.length > 0 && (
+        <>
+          <div className="page-head-row"><h2>Sales history</h2><button type="button" className="button-quiet" onClick={downloadHistory}>Download (CSV)</button></div>
+          <OrderList orders={past} labels={sellerStatusLabels} showBuyer />
+        </>
+      )}
 
       {delivery && (
         <form className="cart-seller delivery-settings" onSubmit={saveDelivery}>

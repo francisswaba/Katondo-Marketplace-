@@ -42,7 +42,7 @@ Multi-vendor marketplace (iOS, Android, web). Launch market: **Zambia** (ZMW, en
 - See `DEPLOYMENT.md` for env vars.
 
 ## Safety rules for working on this project
-- Feature gates change only on the owner's say-so, never to make something "work". Currently on: sign-in, messaging, help, email. Still off: `REVIEWS_ENABLED`, `CHECKOUT_ENABLED`. Seller sign-up flags are on; the owner records the six release approvals in /admin.
+- Feature gates change only on the owner's say-so, never to make something "work". Currently on (2026-11-30): sign-in, messaging, help, email, `CHECKOUT_ENABLED`, `REVIEWS_ENABLED`. Seller sign-up flags are on; the owner records the six release approvals in /admin.
 - Legal docs in `docs/legal` (privacy notice, terms of use, seller terms, version 2026-12-01, effective 1 Dec 2026) were written from the owner's answers on 2026-11-27 and are shown at `/privacy`, `/terms`, `/seller-terms`. The owner reports DPC registration and authorisation for storage outside Zambia. Everyone must be 18+ (Zambian law needs parental consent under 18). Signed-in customers must confirm 18+ and accept the current version (`PRIVACY_NOTICE_VERSION`) before using the API. Change a document → raise its version.
 - Don't call payments "escrow" until Zambian counsel / Bank of Zambia confirm.
 - Activity collection is opt-in, retention-limited, and never stores raw IPs.
@@ -67,7 +67,7 @@ Multi-vendor marketplace (iOS, Android, web). Launch market: **Zambia** (ZMW, en
 - Built 2026-11-27 (`apps/api/src/email.ts`): queued outbox, Azure Communication Services, retries, 30-day retention, no open tracking. Off until `EMAIL_ENABLED=true` and the owner has created the Azure resources and put `ACS_CONNECTION_STRING` in Railway. Details in `DEPLOYMENT.md` → Email notifications.
 
 ## Cart, checkout and orders
-- Built 2026-11-30 (`apps/api/src/orders.ts`): server-side cart, one order per seller (`KO-YYYY-NNNNN`), collection or seller delivery, buyer pays the seller directly for now, stock reserved on order, 3-day auto-cancel if unconfirmed, emails at each step. Gated by `CHECKOUT_ENABLED`. Details in `DEPLOYMENT.md`.
+- Built 2026-11-30 (`apps/api/src/orders.ts`): server-side cart, one order per seller (random, e.g. `KO-7QM4-R9KX`), collection or seller delivery, buyer pays the seller directly for now, stock reserved on order, 3-day auto-cancel if unconfirmed, emails at each step. Gated by `CHECKOUT_ENABLED`. Details in `DEPLOYMENT.md`.
 
 ## Staff access
 - Built 2026-11-30: top administrators give and remove staff roles in /admin by email (`apps/api/src/staffAccess.ts`); super_administrator stays Entra-only. Optional staff-workspace step-up via Entra authentication context (`AUTH_STAFF_AUTH_CONTEXT`), off until the owner sets up the policy.
@@ -77,3 +77,11 @@ Multi-vendor marketplace (iOS, Android, web). Launch market: **Zambia** (ZMW, en
 
 ## Still to build (after sign-in)
 Payments through Katondo + payouts (shortlist: Lenco/BroadPay + a second licensed provider; mobile money and cards), seller identity/business verification, delivery (Lusaka pilot with courier panel), auctions + live bidding, livestream (prototype Amazon IVS behind an adapter), returns/disputes/refunds, SMS notifications, monitoring, backup/restore tests, security review, app-store releases.
+
+## Saved items, listing management, history (2026-11-30, migration 019)
+- 019 adds the 15 standard categories in production (they used to be seed-only), random order references `KO-XXXX-XXXX` (old ones rewritten), `saved_listings`, `followed_shops`, `user_preferences.saved_item_emails`.
+- `apps/api/src/saved.ts`: save items, follow shops, cart "save for later". `alertSavers` emails savers on a price drop or when an item is back in stock (12-hour dedupe, opt-out in account settings). Web `/saved`, `components/SaveButton.tsx`.
+- Sold-out items (`quantity = 0`) are hidden from browsing and shops; the item page still opens. The seller gets `listing_sold_out` when checkout takes the last unit.
+- `/sell/listings`: sellers edit price and stock, Hide (paused) / Show, Remove. Showing needs a verified seller.
+- History: buyers see Purchase history with totals on `/orders`; sellers see a sales summary and history on `/sell/orders`, with CSV download (`GET /api/seller/orders/export`, formula-injection guarded).
+- Emails added: welcome, review received, review hidden, listing sold out, saved price drop, saved back in stock.

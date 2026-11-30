@@ -25,7 +25,7 @@ export default function OrdersPanel({ token }: { token: string }) {
       <div className="admin-section-title"><div><p className="eyebrow">Marketplace</p><h2 id="orders-title">Orders</h2></div><span>Latest 50</span></div>
       <form className="admin-search" role="search" onSubmit={(event: FormEvent) => { event.preventDefault(); void search(query); }}>
         <label className="visually-hidden" htmlFor="order-search">Find an order</label>
-        <input id="order-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="KO-2026-00001, buyer email or shop name" />
+        <input id="order-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="KO-7QM4-R9KX, buyer email or shop name" />
         <button type="submit">Find</button>
       </form>
       {message && <p className="admin-flash" role="status">{message}</p>}

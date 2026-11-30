@@ -39,6 +39,7 @@ export async function SiteHeader({ query = '', live = false }: { query?: string;
       <nav className="header-nav" aria-label="Main">
         <a href="/browse">Browse</a>
         {features.messaging && <a href="/messages" className="messages-link">Messages<MessagesBadge /></a>}
+        <a href="/saved">Saved</a>
         {features.checkout && <a href="/cart" className="messages-link">Cart<CartBadge /></a>}
         <a href="/account">Account</a>
         <a className="button-primary" href="/sell/studio">Sell an item</a>

@@ -18,6 +18,7 @@ import { queueEmail, startEmailWorker } from './email.js';
 import { createMediaRouter, startMediaCleanup } from './media.js';
 import { createStaffAccessRouter, grantedStaffRoles } from './staffAccess.js';
 import { createOrdersRouter, startOrderJobs } from './orders.js';
+import { createSavedRouter } from './saved.js';
 import { createListingsRouter, listingColumns, mapListingRow } from './listings.js';
 import { productTypeIds } from '@katondo/contracts';
 import { recordActivity, scheduleActivityRetention } from './activity.js';
@@ -306,7 +307,7 @@ app.get('/api/catalogue', async (request: AuthenticatedRequest, response) => {
         SELECT ${listingColumns}
         FROM listings l
         JOIN categories c ON c.id = l.category_id
-        WHERE l.country_code = $1 AND l.status = 'published'
+        WHERE l.country_code = $1 AND l.status = 'published' AND l.quantity > 0
           AND ($2::text IS NULL OR l.product_type = $2)
         ORDER BY l.created_at DESC
         LIMIT 120
@@ -627,6 +628,7 @@ app.use(createAccountRouter(pool, authenticate));
 app.use(createMediaRouter(pool, authenticate));
 app.use(createStaffAccessRouter(pool, authenticate));
 app.use(createOrdersRouter(pool, authenticate));
+app.use(createSavedRouter(pool, authenticate));
 app.use(createListingsRouter(pool, authenticate));
 app.use(createReviewsRouter(pool, authenticate));
 app.use(createMessagingRouter(pool, authenticate));

@@ -192,6 +192,7 @@ export function createOrdersRouter(pool: Pool, authenticate: express.RequestHand
     if (!phone) return void response.status(400).json({ error: 'Give a Zambian phone number the seller can reach you on.' });
     const client = await pool.connect();
     const created: Array<{ id: string; reference: string }> = [];
+    const soldOut: Array<{ listingId: string; title: string; sellerId: string }> = [];
     try {
       const userId = await ensurePlatformUser(client, request.user!);
       const recent = await client.query(`SELECT COUNT(*)::int AS count FROM orders WHERE buyer_user_id = $1 AND created_at > NOW() - INTERVAL '1 hour'`, [userId]);
@@ -221,6 +222,7 @@ export function createOrdersRouter(pool: Pool, authenticate: express.RequestHand
         for (const item of items.rows) {
           const taken = await client.query(`UPDATE listings SET quantity = quantity - $2, updated_at = NOW() WHERE id = $1 AND quantity >= $2 RETURNING quantity`, [item.listing_id, item.quantity]);
           if (!taken.rowCount) throw new CheckoutError(`“${item.title}” doesn’t have enough left. Check your cart and try again.`);
+          if (taken.rows[0].quantity === 0) soldOut.push({ listingId: item.listing_id, title: item.title, sellerId });
           itemsTotal += Number(item.price_minor) * item.quantity;
         }
         const fee = option ? Number(option.fee_minor) : 0;
@@ -232,7 +234,7 @@ export function createOrdersRouter(pool: Pool, authenticate: express.RequestHand
             reference, checkout_id, buyer_display_name, items_total_minor, delivery_fee_minor, fulfilment, delivery_option_id,
             delivery_address, contact_phone, buyer_note, payment_method
           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'pending',
-            'KO-' || to_char(NOW(), 'YYYY') || '-' || lpad(nextval('order_number_seq')::text, 5, '0'),
+            katondo_new_order_reference(),
             $9, $10, $11, $12, $13, $14, $15, $16, $17, 'direct')
           RETURNING id, reference
         `, [
@@ -265,6 +267,11 @@ export function createOrdersRouter(pool: Pool, authenticate: express.RequestHand
       void notify(row, 'buyer', 'order_placed');
       void notify(row, 'seller', 'order_received');
       void recordActivity(pool, request, 'buyer', 'buyer.order_placed', { subjectType: 'order', subjectId: order.id });
+    }
+    for (const item of soldOut) {
+      const seller = await pool.query(`SELECT s.display_name, s.user_id, u.email FROM sellers s JOIN users u ON u.id = s.user_id WHERE s.id = $1`, [item.sellerId]).catch(() => null);
+      const row = seller?.rows[0];
+      if (row) void queueEmail(pool, { to: row.email, userId: row.user_id, template: 'listing_sold_out', params: { name: row.display_name, title: item.title, listingId: item.listingId } });
     }
   });
 
@@ -315,6 +322,61 @@ export function createOrdersRouter(pool: Pool, authenticate: express.RequestHand
     } catch (error) {
       console.error('Seller orders list failed', error);
       response.status(503).json({ error: 'Your orders are temporarily unavailable.' });
+    }
+  });
+
+  router.get('/api/seller/sales-summary', authenticate, async (request: AuthenticatedRequest, response) => {
+    try {
+      const userId = await findPlatformUserId(pool, request.user!);
+      const sellerId = userId ? await sellerIdFor(userId) : undefined;
+      if (!sellerId) return void response.json({ summary: null });
+      const result = await pool.query(`
+        SELECT
+          COUNT(*) FILTER (WHERE status = 'completed')::int AS completed,
+          COALESCE(SUM(items_total_minor) FILTER (WHERE status = 'completed'), 0)::bigint AS completed_minor,
+          COUNT(*) FILTER (WHERE status = 'completed' AND completed_at >= date_trunc('month', NOW()))::int AS month_completed,
+          COALESCE(SUM(items_total_minor) FILTER (WHERE status = 'completed' AND completed_at >= date_trunc('month', NOW())), 0)::bigint AS month_minor,
+          COUNT(*) FILTER (WHERE status = ANY($2::text[]))::int AS open,
+          COUNT(*) FILTER (WHERE status = 'cancelled')::int AS cancelled
+        FROM orders WHERE seller_id = $1 AND reference IS NOT NULL
+      `, [sellerId, openStatuses]);
+      const row = result.rows[0];
+      response.json({ summary: { currency: market.currency, completed: row.completed, completedMinor: Number(row.completed_minor), monthCompleted: row.month_completed, monthMinor: Number(row.month_minor), open: row.open, cancelled: row.cancelled } });
+    } catch (error) {
+      console.error('Sales summary failed', error);
+      response.status(503).json({ error: 'Your sales summary is temporarily unavailable.' });
+    }
+  });
+
+  // Sales history as a spreadsheet file (one row per item), for the seller's own records and tax.
+  router.get('/api/seller/orders/export', authenticate, async (request: AuthenticatedRequest, response) => {
+    try {
+      const userId = await findPlatformUserId(pool, request.user!);
+      const sellerId = userId ? await sellerIdFor(userId) : undefined;
+      if (!sellerId) return void response.status(404).json({ error: 'Apply to sell first.' });
+      const rows = await pool.query(`
+        SELECT o.reference, o.created_at, o.completed_at, o.status, o.fulfilment, o.buyer_display_name, oi.title, oi.quantity,
+               oi.unit_price_minor, oi.line_total_minor, o.delivery_fee_minor, o.total_minor, o.currency
+        FROM orders o JOIN order_items oi ON oi.order_id = o.id
+        WHERE o.seller_id = $1 AND o.reference IS NOT NULL ORDER BY o.created_at DESC, oi.title LIMIT 20000
+      `, [sellerId]);
+      const cell = (value: unknown) => {
+        const textValue = value === null || value === undefined ? '' : String(value);
+        const safe = /^[=+\-@\t\r]/.test(textValue) ? `'${textValue}` : textValue;
+        return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+      };
+      const amount = (minor: unknown) => (Number(minor) / 100).toFixed(2);
+      const lines = [['Order', 'Placed', 'Completed', 'Status', 'How', 'Buyer', 'Item', 'Quantity', 'Unit price', 'Line total', 'Delivery fee (per order)', 'Order total', 'Currency'].join(',')];
+      for (const row of rows.rows) {
+        lines.push([row.reference, row.created_at.toISOString().slice(0, 10), row.completed_at ? row.completed_at.toISOString().slice(0, 10) : '', row.status, row.fulfilment,
+          row.buyer_display_name, row.title, row.quantity, amount(row.unit_price_minor), amount(row.line_total_minor), amount(row.delivery_fee_minor), amount(row.total_minor), String(row.currency).trim()].map(cell).join(','));
+      }
+      response.set('Content-Type', 'text/csv; charset=utf-8');
+      response.set('Content-Disposition', `attachment; filename="katondo-sales-${new Date().toISOString().slice(0, 10)}.csv"`);
+      response.send('\ufeff' + lines.join('\r\n'));
+    } catch (error) {
+      console.error('Sales export failed', error);
+      response.status(503).json({ error: 'Your sales history couldn’t be downloaded. Try again.' });
     }
   });
 
@@ -478,7 +540,7 @@ export function createOrdersRouter(pool: Pool, authenticate: express.RequestHand
     try {
       const result = await pool.query(`
         SELECT ${listColumns}, bu.email AS buyer_email FROM orders o JOIN sellers s ON s.id = o.seller_id LEFT JOIN users bu ON bu.id = o.buyer_user_id
-        WHERE o.reference IS NOT NULL AND ($1 = '' OR o.reference ILIKE $1 || '%' OR lower(bu.email) = lower($1) OR s.display_name ILIKE '%' || $1 || '%')
+        WHERE o.reference IS NOT NULL AND ($1 = '' OR replace(o.reference, '-', '') ILIKE replace(replace($1, ' ', ''), '-', '') || '%' OR lower(bu.email) = lower($1) OR s.display_name ILIKE '%' || $1 || '%')
         ORDER BY o.created_at DESC LIMIT 50
       `, [query]);
       response.json({ orders: result.rows.map((row) => ({ ...mapListRow(row), buyerEmail: row.buyer_email })) });

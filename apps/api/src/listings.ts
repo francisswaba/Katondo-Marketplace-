@@ -22,6 +22,7 @@ import { recordActivity } from './activity.js';
 import { findPlatformUserId } from './identity.js';
 import { getMarketConfiguration } from './market.js';
 import { attachMediaToListing, deleteMediaObjects } from './media.js';
+import { alertSavers } from './saved.js';
 
 type Authenticate = (request: AuthenticatedRequest, response: Response, next: NextFunction) => Promise<void>;
 
@@ -222,7 +223,7 @@ export function createListingsRouter(pool: Pool, authenticate: Authenticate) {
       const listings = await pool.query(`
         SELECT ${listingColumns}
         FROM listings l JOIN categories c ON c.id = l.category_id
-        WHERE l.seller_id = $1 AND l.country_code = $2 AND l.status = 'published'
+        WHERE l.seller_id = $1 AND l.country_code = $2 AND l.status = 'published' AND l.quantity > 0
         ORDER BY l.created_at DESC LIMIT 200
       `, [sellerId, market.countryCode]);
       const row = seller.rows[0];
@@ -380,6 +381,7 @@ export function createListingsRouter(pool: Pool, authenticate: Authenticate) {
         return;
       }
       values.push(listingId, seller.id);
+      const before = (await pool.query(`SELECT price_minor, quantity, status FROM listings WHERE id = $1 AND seller_id = $2`, [listingId, seller.id])).rows[0];
       const client = await pool.connect();
       let result;
       let removedKeys: string[] = [];
@@ -388,7 +390,7 @@ export function createListingsRouter(pool: Pool, authenticate: Authenticate) {
         result = await client.query(`
           UPDATE listings SET ${[...updates, 'updated_at = NOW()'].join(', ')}
           WHERE id = $${values.length - 1} AND seller_id = $${values.length}
-          RETURNING id, status, display_style
+          RETURNING id, status, display_style, price_minor, quantity, title
         `, values);
         if (!result.rowCount) {
           await client.query('ROLLBACK');
@@ -410,6 +412,12 @@ export function createListingsRouter(pool: Pool, authenticate: Authenticate) {
         client.release();
       }
       void deleteMediaObjects(removedKeys);
+      if (before) {
+        const after = result.rows[0];
+        void alertSavers(pool, listingId,
+          { price: Number(before.price_minor), quantity: before.quantity, status: before.status },
+          { price: Number(after.price_minor), quantity: after.quantity, status: after.status, title: after.title });
+      }
       await recordActivity(pool, request, 'seller', 'seller.listing_updated', {
         subjectType: 'listing',
         subjectId: listingId,

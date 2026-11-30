@@ -23,6 +23,15 @@ export default function CartClient() {
     } catch (failure) { setError((failure as Error).message); } finally { setBusy(''); }
   }
 
+  async function saveForLater(listingId: string) {
+    setBusy(listingId); setError('');
+    try {
+      await api(`/api/cart/items/${listingId}/save-for-later`, { method: 'POST' });
+      setCart(await api<Cart>('/api/cart'));
+      window.dispatchEvent(new Event('katondo-cart-changed'));
+    } catch (failure) { setError((failure as Error).message); } finally { setBusy(''); }
+  }
+
   if (checked && !user) {
     return <div className="orders-empty"><h1>Your cart</h1><p>Sign in to see your cart.</p><button className="button-primary" type="button" onClick={() => signIn('/cart')}>Sign in</button></div>;
   }
@@ -61,7 +70,10 @@ export default function CartClient() {
                     <button type="button" aria-label="One more" disabled={busy === item.listingId || item.quantity >= Math.min(item.available, 99)} onClick={() => setQuantity(item.listingId, item.quantity + 1)}>+</button>
                   </div>
                   <strong className="cart-line">{money(item.priceMinor * item.quantity, item.currency)}</strong>
-                  <button type="button" className="text-button cart-remove" disabled={busy === item.listingId} onClick={() => setQuantity(item.listingId, 0)}>Remove</button>
+                  <span className="cart-remove">
+                    <button type="button" className="text-button" disabled={busy === item.listingId} onClick={() => saveForLater(item.listingId)}>Save for later</button>
+                    <button type="button" className="text-button" disabled={busy === item.listingId} onClick={() => setQuantity(item.listingId, 0)}>Remove</button>
+                  </span>
                 </li>
               ))}
             </ul>
@@ -73,6 +85,7 @@ export default function CartClient() {
         <p>You pay each seller directly when you collect or receive your items.</p>
         {blocked && <p className="cart-problem">Remove or change the items marked above to continue.</p>}
         <a className={`button-primary${blocked ? ' is-disabled' : ''}`} href={blocked ? undefined : '/checkout'} aria-disabled={blocked}>Go to checkout</a>
+        <a className="text-link" href="/saved">Saved for later</a>
       </aside>
     </div>
   );

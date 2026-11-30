@@ -42,7 +42,7 @@ This repository now has a deployment path for the web storefront on Netlify and 
 | `AUTH_EMAIL_VERIFIED_BY_PROVIDER` | `true` for Entra: it verifies email at sign-up but sends no `email_verified` claim |
 | `AUTH_STAFF_MFA_ENFORCED_BY_PROVIDER` | `true` for Entra when a Conditional Access policy requires MFA for staff (tokens carry no `amr`) |
 | `SELLER_ONBOARDING_ENABLED` | `true` only for the approved onboarding release |
-| `REVIEWS_ENABLED` | `false` until checkout creates real orders; then `true` |
+| `REVIEWS_ENABLED` | `true` (switched on 2026-11-30 with checkout) |
 | `MESSAGING_ENABLED` | `false` until sign-in is live; then `true` |
 | `SUPPORT_ENABLED` | `false` until sign-in is live and complaint handling is staffed; then `true` |
 | `EMAIL_ENABLED` | `true` to send email notifications (off by default) |
@@ -54,7 +54,7 @@ This repository now has a deployment path for the web storefront on Netlify and 
 | `MEDIA_S3_ENDPOINT`, `MEDIA_S3_BUCKET`, `MEDIA_S3_ACCESS_KEY_ID`, `MEDIA_S3_SECRET_ACCESS_KEY`, `MEDIA_S3_REGION` | Photo and video storage. On Railway these are references to the `katondo-media` bucket's credentials (`${{katondo-media.ENDPOINT}}` and so on) |
 | `MEDIA_BASE_URL` | Public address of the API's `/media` route, e.g. `https://katondoapi-production.up.railway.app/media` |
 | `AUTH_STAFF_AUTH_CONTEXT` | Optional. Entra Conditional Access authentication context ID (e.g. `c1`) that the staff workspace requires; leave unset until the policy exists in Entra |
-| `CHECKOUT_ENABLED` | `true` turns on cart, checkout and orders (off by default) |
+| `CHECKOUT_ENABLED` | `true` turns on cart, checkout and orders (on since 2026-11-30) |
 | `PUBLIC_WEB_URL` | Website address used in email links, e.g. `https://katondo.netlify.app` |
 | `ACCOUNT_RECOVERY_HOLD_HOURS` | Hours a lost-email recovery waits before staff may approve it (default `72`) |
 | `PRIVACY_REQUEST_RESPONSE_DAYS` | Days to answer a personal-data request (default `30`; confirm the legal deadline with counsel) |
@@ -180,9 +180,17 @@ Two-step sign-in for the staff workspace: create an authentication context in En
 
 Code: `apps/api/src/orders.ts`, migration `018_cart_checkout_orders.sql`, web `/cart`, `/checkout`, `/orders`, `/orders/[orderId]`, `/sell/orders`, staff `admin/OrdersPanel.tsx`. Switched on by `CHECKOUT_ENABLED=true`.
 
-- Signed-in buyers add items to a cart (server-side, up to 50 lines). Checkout makes **one order per seller** (reference `KO-YYYY-NNNNN`), with the items in `order_items`.
+- Signed-in buyers add items to a cart (server-side, up to 50 lines). Checkout makes **one order per seller** (random reference with a check character, e.g. `KO-7QM4-R9KX`), with the items in `order_items`.
 - Each order is collected from the seller (free) or delivered by the seller if they've set delivery in /sell/orders (one area, fee and delivery time per seller; the fee is added once per order). Katondo-managed delivery isn't built yet.
 - Payment is **direct**: the buyer pays the seller in cash or mobile money on collection or delivery, and confirms they understand this at checkout (matching the terms of use). Paying through Katondo comes with a payment provider; don't describe it as escrow.
 - Stock is taken when an order is placed and put back if it's cancelled. Orders: waiting for the seller → confirmed → ready to collect or on its way → complete; or cancelled with a reason. Buyers can cancel until the seller marks it ready or sends it; sellers until it's complete. Orders not confirmed within 3 days are cancelled automatically (hourly check).
 - Emails go out at every step (not optional). Completed orders open reviews when `REVIEWS_ENABLED` is on. Staff can find orders by reference, buyer email or shop name.
 
+
+## Saved items, listing management and history (migration 019)
+
+- Migration `019_categories_order_refs_saved.sql` runs in the pre-deploy step. It inserts the 15 standard categories (safe to re-run), switches order references to random `KO-XXXX-XXXX` codes and rewrites old ones, and adds saved items and followed shops.
+- Buyers save items and follow shops (`/saved`). They're emailed when a saved item drops in price or comes back in stock, unless they turn off "Saved item emails" in account settings.
+- Sellers manage listings at `/sell/listings`: price, stock, hide/show, remove. Stock 0 hides an item from browsing.
+- Buyers' purchase history is on `/orders`; sellers' sales summary, history and CSV download are on `/sell/orders`.
+- Not built yet: emails to followers when a followed shop lists something new; favouriting buyers.

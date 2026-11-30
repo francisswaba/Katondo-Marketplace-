@@ -36,9 +36,18 @@ export default function OrdersClient({ placed }: { placed: string | null }) {
 
   const open = orders.filter((order) => openStatuses.includes(order.status));
   const past = orders.filter((order) => !openStatuses.includes(order.status));
+  const completed = orders.filter((order) => order.status === 'completed');
+  const spent = completed.reduce((sum, order) => sum + order.totalMinor, 0);
   return (
     <div className="orders-wrap">
-      <h1>Your orders</h1>
+      <div className="page-head-row"><h1>Your orders</h1><a className="text-link" href="/saved">Saved items</a></div>
+      {completed.length > 0 && (
+        <div className="history-stats" aria-label="Purchase summary">
+          <div><strong>{completed.length}</strong><span>completed order{completed.length === 1 ? '' : 's'}</span></div>
+          <div><strong>{money(spent, completed[0].currency)}</strong><span>spent on Katondo</span></div>
+          <div><strong>{new Set(completed.map((order) => order.sellerId)).size}</strong><span>seller{new Set(completed.map((order) => order.sellerId)).size === 1 ? '' : 's'} bought from</span></div>
+        </div>
+      )}
       {placed && (
         <div className="order-placed" role="status">
           <strong>{placed.includes(',') ? 'Your orders are placed.' : 'Your order is placed.'}</strong>
@@ -47,7 +56,7 @@ export default function OrdersClient({ placed }: { placed: string | null }) {
       )}
       {!orders.length && <div className="orders-empty"><p>You haven’t ordered anything yet.</p><a className="button-primary" href="/browse">Browse Katondo</a></div>}
       {open.length > 0 && <><h2>In progress</h2><OrderList orders={open} labels={statusLabels} /></>}
-      {past.length > 0 && <><h2>Past orders</h2><OrderList orders={past} labels={statusLabels} /></>}
+      {past.length > 0 && <><h2>Purchase history</h2><OrderList orders={past} labels={statusLabels} /></>}
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { BottomNav, SiteFooter, SiteHeader } from '../../../components/SiteChrom
 import { getFeatures, getListing, getShopReviews } from '../../../lib/catalogue';
 import { formatMoney } from '../../../lib/market';
 import AddToCart from '../../../components/AddToCart';
+import SaveButton from '../../../components/SaveButton';
 
 // Serve a cached copy and refresh it in the background at most once a minute.
 export const revalidate = 60;
@@ -82,6 +83,7 @@ export default async function ListingPage({ params }: Props) {
                 <button className="button-primary" type="button" disabled>Buy now</button>
               </div>
             )}
+          <div className="detail-secondary"><SaveButton kind="listing" id={listing.id} returnTo={`/listing/${listing.id}`} /></div>
           {features.messaging && listing.sellerId && (
             <a className="button-quiet message-seller" href={`/messages?listing=${listing.id}`}>Message {listing.sellerName}</a>
           )}

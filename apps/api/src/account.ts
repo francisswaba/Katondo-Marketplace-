@@ -30,6 +30,7 @@ function preferenceResponse(row: Record<string, unknown>, roles: string[]) {
     sellerActivityAlerts: row.seller_activity_alerts === true,
     staffOperationalAlerts: row.staff_operational_alerts === true,
     messageEmails: row.message_emails !== false,
+    savedItemEmails: row.saved_item_emails !== false,
     available: {
       buyer: roles.includes('buyer'),
       seller: isSeller(roles),
@@ -121,6 +122,9 @@ export function createAccountRouter(pool: Pool, authenticate: Authenticate) {
       if (typeof request.body?.messageEmails === 'boolean') {
         saved = (await pool.query(`UPDATE user_preferences SET message_emails = $2 WHERE user_id = $1 RETURNING *`, [userId, request.body.messageEmails])).rows[0];
       }
+      if (typeof request.body?.savedItemEmails === 'boolean') {
+        saved = (await pool.query(`UPDATE user_preferences SET saved_item_emails = $2 WHERE user_id = $1 RETURNING *`, [userId, request.body.savedItemEmails])).rows[0];
+      }
       await recordActivity(pool, request, request.user!.actorType === 'staff' ? 'staff' : request.user!.actorType, 'account.preferences_updated');
       response.json({ preferences: preferenceResponse(saved, roles) });
     } catch (error) {
@@ -190,6 +194,7 @@ export function createAccountRouter(pool: Pool, authenticate: Authenticate) {
     const client = await pool.connect();
     try {
       const userId = await ensurePlatformUser(client, request.user!);
+      const firstTime = (await client.query(`SELECT accepted_policy_version IS NULL AS first FROM users WHERE id = $1`, [userId])).rows[0]?.first === true;
       await client.query('BEGIN');
       await client.query(`
         UPDATE users SET adult_confirmed_at = COALESCE(adult_confirmed_at, NOW()),
@@ -199,6 +204,7 @@ export function createAccountRouter(pool: Pool, authenticate: Authenticate) {
       await client.query(`INSERT INTO audit_events (actor_user_id, event_type, subject_type, subject_id, details) VALUES ($1, 'account.policies_accepted', 'user', $1, $2)`, [userId, JSON.stringify({ version, adultConfirmed: true })]);
       await client.query('COMMIT');
       response.json({ accepted: version });
+      if (firstTime) void queueEmail(pool, { to: request.user!.emailVerified ? request.user!.email : null, userId, template: 'welcome', params: { name: request.user!.displayName ?? null } });
     } catch (error) {
       await client.query('ROLLBACK').catch(() => undefined);
       console.error('Policy acceptance failed', error);
@@ -261,6 +267,9 @@ export async function purgeClosedAccounts(pool: Pool) {
       if (!locked.rowCount) { await client.query('ROLLBACK'); continue; }
       await client.query(`DELETE FROM user_preferences WHERE user_id = $1`, [row.id]);
       await client.query(`DELETE FROM user_blocks WHERE blocker_user_id = $1 OR blocked_user_id = $1`, [row.id]);
+      await client.query(`DELETE FROM saved_listings WHERE user_id = $1`, [row.id]);
+      await client.query(`DELETE FROM followed_shops WHERE user_id = $1`, [row.id]);
+      await client.query(`DELETE FROM cart_items WHERE user_id = $1`, [row.id]);
       await client.query(`DELETE FROM activity_events WHERE actor_user_id = $1`, [row.id]);
       await client.query(`UPDATE messages SET body = 'This message was removed when the account was closed.' WHERE sender_user_id = $1`, [row.id]);
       await client.query(`UPDATE conversations SET buyer_display_name = 'Closed account' WHERE buyer_user_id = $1`, [row.id]);

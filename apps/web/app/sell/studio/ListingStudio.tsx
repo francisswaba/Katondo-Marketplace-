@@ -142,7 +142,7 @@ export default function ListingStudio({ market, categories }: { market: MarketCo
         headers: { Authorization: `Bearer ${user.access_token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ layout: shopLayout }),
       });
-      setMessage({ tone: 'success', text: publish ? 'Published. Your listing is live.' : 'Saved as a draft.' });
+      setMessage({ tone: 'success', text: publish ? 'Published. Your listing is live. Manage it under Your listings.' : 'Saved as a draft. Find it under Your listings.' });
     } catch (error) {
       setMessage({ tone: 'error', text: (error as Error).message });
     } finally {

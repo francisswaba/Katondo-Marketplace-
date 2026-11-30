@@ -12,6 +12,7 @@ import {
 import { requireAnyRole, type AuthenticatedRequest } from './access.js';
 import { recordActivity } from './activity.js';
 import { ensurePlatformUser, findPlatformUserId } from './identity.js';
+import { queueEmail } from './email.js';
 
 type Authenticate = (request: AuthenticatedRequest, response: Response, next: NextFunction) => Promise<void>;
 
@@ -271,6 +272,23 @@ export function createReviewsRouter(pool: Pool, authenticate: Authenticate) {
         subjectType: 'order', subjectId: orderId, metadata: { rating: parsed.value.rating },
       });
       response.status(201).json({ review: { id: result.rows[0].id } });
+      // Tell the other person, so they can leave theirs (reviews show once both are in or the window closes).
+      void pool.query(`
+        SELECT o.reference, o.listing_title, o.buyer_user_id, o.buyer_display_name, bu.email AS buyer_email,
+               s.user_id AS seller_user_id, s.display_name AS seller_name, su.email AS seller_email,
+               EXISTS (SELECT 1 FROM reviews r WHERE r.order_id = o.id AND r.author_role <> $2) AS other_reviewed
+        FROM orders o JOIN sellers s ON s.id = o.seller_id LEFT JOIN users bu ON bu.id = o.buyer_user_id LEFT JOIN users su ON su.id = s.user_id
+        WHERE o.id = $1
+      `, [orderId, role]).then((found) => {
+        const row = found.rows[0];
+        if (!row) return;
+        const toSeller = role === 'buyer';
+        return queueEmail(pool, {
+          to: toSeller ? row.seller_email : row.buyer_email, userId: toSeller ? row.seller_user_id : row.buyer_user_id,
+          template: 'review_received',
+          params: { name: toSeller ? row.seller_name : row.buyer_display_name, from: toSeller ? row.buyer_display_name : row.seller_name, title: row.listing_title, orderId, bothDone: row.other_reviewed ? 'yes' : null },
+        });
+      }).catch(() => undefined);
     } catch (error) {
       if ((error as { code?: string }).code === '23505') {
         response.status(409).json({ error: 'You’ve already reviewed this order.' });
@@ -373,6 +391,11 @@ export function createReviewsRouter(pool: Pool, authenticate: Authenticate) {
       await client.query('COMMIT');
       await recordActivity(pool, request, 'staff', `staff.review_${action === 'hide' ? 'hidden' : 'restored'}`, { subjectType: 'review', subjectId: reviewId });
       response.json({ review: { id: reviewId, status: action === 'hide' ? 'hidden' : 'active' } });
+      if (action === 'hide') {
+        void pool.query(`SELECT r.author_user_id, u.email, o.listing_title FROM reviews r JOIN users u ON u.id = r.author_user_id JOIN orders o ON o.id = r.order_id WHERE r.id = $1`, [reviewId])
+          .then((found) => found.rows[0] && queueEmail(pool, { to: found.rows[0].email, userId: found.rows[0].author_user_id, template: 'review_hidden', params: { title: found.rows[0].listing_title, reason } }))
+          .catch(() => undefined);
+      }
     } catch (error) {
       await client.query('ROLLBACK').catch(() => undefined);
       console.error('Review moderation failed', error);
