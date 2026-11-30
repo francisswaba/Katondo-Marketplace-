@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import type { Listing } from '@katondo/contracts';
-import { TypeArt, facts, formatPrice, rounded, type Theme } from './kit';
+import { TypeArt, facts, formatPrice, photoAt, rounded, type Theme } from './kit';
 
 /** One listing, drawn in the display style its seller chose. Opens the listing screen. */
 export default function ListingTile({ listing, locale, theme }: { listing: Listing; locale: string; theme: Theme }) {
@@ -12,7 +12,7 @@ export default function ListingTile({ listing, locale, theme }: { listing: Listi
   if (listing.displayStyle === 'spotlight') {
     return (
       <Pressable accessibilityRole="link" onPress={open} style={[s.wide, s.spotlight]}>
-        <TypeArt type={listing.productType} height={190} />
+        <TypeArt type={listing.productType} height={190} uri={photoAt(listing, 0)} />
         <View style={{ padding: 14, gap: 8 }}>
           <Text style={s.kicker}>{listing.categoryName}</Text>
           <Text style={s.spotlightTitle}>{listing.title}</Text>
@@ -25,7 +25,7 @@ export default function ListingTile({ listing, locale, theme }: { listing: Listi
   if (listing.displayStyle === 'spec') {
     return (
       <Pressable accessibilityRole="link" onPress={open} style={[s.wide, s.panel, { flexDirection: 'row', gap: 12 }]}>
-        <View style={{ width: '40%' }}><TypeArt type={listing.productType} height={170} radius={16} /></View>
+        <View style={{ width: '40%' }}><TypeArt type={listing.productType} height={170} radius={16} uri={photoAt(listing, 0)} /></View>
         <View style={{ flex: 1, gap: 4 }}>
           <Text style={s.title} numberOfLines={2}>{listing.title}</Text>
           {facts(listing, 3).map((fact) => (
@@ -39,7 +39,7 @@ export default function ListingTile({ listing, locale, theme }: { listing: Listi
   if (listing.displayStyle === 'video') {
     return (
       <Pressable accessibilityRole="link" onPress={open} style={s.half}>
-        <TypeArt type={listing.productType} height={300} />
+        <TypeArt type={listing.productType} height={300} uri={photoAt(listing, 0, 'full')} />
         <View style={s.videoOverlay}>
           <Text style={[s.title, { color: '#fff' }]} numberOfLines={2}>{listing.title}</Text>
           <Text style={[s.price, { color: '#fff' }]}>{price}</Text>
@@ -49,11 +49,11 @@ export default function ListingTile({ listing, locale, theme }: { listing: Listi
   }
   return (
     <Pressable accessibilityRole="link" onPress={open} style={s.half}>
-      <TypeArt type={listing.productType} height={listing.displayStyle === 'gallery' ? 190 : 210} />
+      <TypeArt type={listing.productType} height={listing.displayStyle === 'gallery' ? 190 : 210} uri={photoAt(listing, 0)} />
       {listing.displayStyle === 'gallery' && (
         <View style={{ flexDirection: 'row', gap: 5, marginTop: 5 }}>
-          <View style={{ flex: 1 }}><TypeArt type={listing.productType} height={44} radius={10} /></View>
-          <View style={{ flex: 1 }}><TypeArt type={listing.productType} height={44} radius={10} /></View>
+          <View style={{ flex: 1 }}><TypeArt type={listing.productType} height={44} radius={10} uri={photoAt(listing, 1)} /></View>
+          <View style={{ flex: 1 }}><TypeArt type={listing.productType} height={44} radius={10} uri={photoAt(listing, 2)} /></View>
         </View>
       )}
       <Text style={[s.title, { marginTop: 8 }]} numberOfLines={2}>{listing.title}</Text>

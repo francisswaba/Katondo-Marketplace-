@@ -3,7 +3,7 @@ import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { getProductType, type FeatureFlags, type ListingResponse, type ShopReviewsResponse } from '@katondo/contracts';
 import Screen from '../../components/Screen';
-import { BrandMark, Stars, TypeArt, fetchJson, formatPrice, ratingLabel, rounded, useTheme, webUrl, type Theme } from '../../components/kit';
+import { BrandMark, Stars, TypeArt, fetchJson, photoAt, formatPrice, ratingLabel, rounded, useTheme, webUrl, type Theme } from '../../components/kit';
 
 export default function ListingScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -54,10 +54,10 @@ export default function ListingScreen() {
 
   return (
     <Screen onRefresh={refresh} refreshing={refreshing}>
-      <TypeArt type={listing.productType} height={340} radius={28} />
+      <TypeArt type={listing.productType} height={340} radius={28} uri={photoAt(listing, 0, 'full')} />
       {listing.displayStyle === 'gallery' && (
         <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
-          {[0, 1, 2].map((index) => <View key={index} style={{ flex: 1 }}><TypeArt type={listing.productType} height={70} radius={14} /></View>)}
+          {[0, 1, 2].map((index) => <View key={index} style={{ flex: 1 }}><TypeArt type={listing.productType} height={70} radius={14} uri={photoAt(listing, index + 1)} /></View>)}
         </View>
       )}
 

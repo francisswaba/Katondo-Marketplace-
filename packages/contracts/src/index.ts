@@ -211,6 +211,10 @@ export function getDisplayStyle(id: string | undefined | null): DisplayStyleDefi
 export type ListingMedia = {
   type: 'image' | 'video';
   url: string;
+  /** Smaller copy of a photo for cards and lists. */
+  thumbnailUrl?: string | null;
+  /** The upload this came from; sellers send these ids back when they edit a listing. */
+  uploadId?: string | null;
 };
 
 export type Listing = {

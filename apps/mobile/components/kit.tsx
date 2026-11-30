@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Appearance, Easing, Platform, Pressable, Text, View, useColorScheme } from 'react-native';
+import { AccessibilityInfo, Animated, Appearance, Easing, Image, Platform, Pressable, Text, View, useColorScheme } from 'react-native';
 import { getProductType, type Listing, type ProductType } from '@katondo/contracts';
 
 
@@ -23,8 +23,18 @@ export function formatPrice(priceMinor: number, currency: string, locale: string
 }
 
 /** A simple striped stand-in for the website's chitenge patterns until photos are uploaded. */
-export function TypeArt({ type, height, radius = 20 }: { type: ProductType; height: number | `${number}%`; radius?: number }) {
+/** A listing's nth photo (0 = cover), or undefined so the type artwork shows instead. */
+export function photoAt(listing: Listing, index: number, size: 'thumb' | 'full' = 'thumb') {
+  const photo = listing.media.filter((item) => item.type === 'image')[index];
+  if (!photo) return undefined;
+  return size === 'thumb' ? photo.thumbnailUrl ?? photo.url : photo.url;
+}
+
+export function TypeArt({ type, height, radius = 20, uri }: { type: ProductType; height: number | `${number}%`; radius?: number; uri?: string }) {
   const [bg, fg] = typePalette[type] ?? typePalette.general;
+  if (uri) {
+    return <Image source={{ uri }} accessibilityIgnoresInvertColors style={{ height, width: '100%', borderRadius: radius, backgroundColor: bg }} resizeMode="cover" />;
+  }
   return (
     <View style={{ height, borderRadius: radius, backgroundColor: bg, overflow: 'hidden' }}>
       {[0, 1, 2, 3, 4, 5].map((index) => (

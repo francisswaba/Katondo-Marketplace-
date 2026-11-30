@@ -63,3 +63,24 @@ h1 em,.seller-intro h1 em{font-style:normal;color:inherit;letter-spacing:inherit
 .studio-gate{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px;margin:0 0 20px;padding:16px 18px;border-radius:16px;background:var(--malachite-pale);color:var(--ink)}
 .studio-gate p{margin:0;max-width:62ch;line-height:1.5}
 .studio-gate .button-primary{flex:none;text-decoration:none}
+
+/* Listing studio: photos and video */
+.media-uploader{margin-top:8px}
+.media-uploader h3{margin:12px 0 4px}
+.media-uploader .studio-hint{margin-bottom:14px}
+.media-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px;margin:0 0 14px;padding:0;list-style:none}
+.media-tile{position:relative;aspect-ratio:1;border-radius:14px;overflow:hidden;background:var(--paper);border:1px solid var(--line)}
+.media-tile img,.media-tile video{width:100%;height:100%;object-fit:cover;display:block}
+.media-tile.error{border-color:var(--danger)}
+.media-progress{position:absolute;inset:auto 10px 12px;display:grid;gap:6px}
+.media-progress>span{display:block;height:6px;border-radius:99px;background:var(--malachite);transition:width .2s}
+.media-progress small{font-size:12px;color:var(--muted)}
+.media-error{position:absolute;inset:8px;font-size:12px;line-height:1.35;color:var(--ink)}
+.media-badge{position:absolute;top:8px;left:8px;padding:3px 8px;border-radius:99px;background:rgba(0,0,0,.62);color:#fff;font-size:11px;font-weight:700}
+.media-actions{position:absolute;inset:auto 6px 6px;display:flex;gap:6px;justify-content:flex-end}
+.media-actions button{min-height:30px;padding:0 10px;border-radius:99px;border:0;background:rgba(0,0,0,.62);color:#fff;font-size:12px;font-weight:600;cursor:pointer}
+.media-actions button:focus-visible{outline:2px solid #fff;outline-offset:1px}
+.media-add{display:inline-flex;align-items:center;cursor:pointer}
+.media-add[aria-disabled=true]{opacity:.6;pointer-events:none}
+#media-input:focus-visible+.media-add{outline:2px solid var(--malachite);outline-offset:2px}
+.media-disabled{margin:0;padding:14px 16px;border-radius:14px;background:var(--paper);color:var(--muted);font-size:14px}

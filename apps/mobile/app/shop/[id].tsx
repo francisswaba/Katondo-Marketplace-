@@ -5,7 +5,7 @@ import type { FeatureFlags, ShopReviewsResponse, StorefrontResponse } from '@kat
 import ListingTile from '../../components/ListingTile';
 import Screen from '../../components/Screen';
 import ShopReviews from '../../components/ShopReviews';
-import { BrandMark, Stars, TypeArt, fetchJson, formatPrice, ratingLabel, rounded, useTheme, webUrl, type Theme } from '../../components/kit';
+import { BrandMark, Stars, TypeArt, fetchJson, photoAt, formatPrice, ratingLabel, rounded, useTheme, webUrl, type Theme } from '../../components/kit';
 
 export default function ShopScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -88,7 +88,7 @@ export default function ShopScreen() {
                 listing.displayStyle === 'compact'
                   ? (
                     <Pressable key={listing.id} accessibilityRole="link" onPress={() => router.push(`/listing/${listing.id}`)} style={s.compact}>
-                      <View style={{ width: 48 }}><TypeArt type={listing.productType} height={48} radius={12} /></View>
+                      <View style={{ width: 48 }}><TypeArt type={listing.productType} height={48} radius={12} uri={photoAt(listing, 0)} /></View>
                       <Text style={[s.compactTitle, { flex: 1 }]} numberOfLines={1}>{listing.title}</Text>
                       <Text style={s.ratingText}>{formatPrice(listing.priceMinor, listing.currency, market.locale)}</Text>
                     </Pressable>

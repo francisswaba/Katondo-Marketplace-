@@ -1,4 +1,4 @@
-import { Router, type NextFunction, type Response } from 'express';
+import { Router, type NextFunction, type RequestHandler, type Response } from 'express';
 import type { Pool } from 'pg';
 import {
   displayStyleIds,
@@ -17,14 +17,14 @@ import {
   type StorefrontLayout,
   type StorefrontResponse,
 } from '@katondo/contracts';
-import { requireAnyRole, type AuthenticatedRequest } from './access.js';
+import { type AuthenticatedRequest } from './access.js';
 import { recordActivity } from './activity.js';
 import { findPlatformUserId } from './identity.js';
 import { getMarketConfiguration } from './market.js';
+import { attachMediaToListing, deleteMediaObjects } from './media.js';
 
 type Authenticate = (request: AuthenticatedRequest, response: Response, next: NextFunction) => Promise<void>;
 
-const sellerRoles = ['individual_seller', 'business_seller'] as const;
 const mediaBaseUrl = (process.env.MEDIA_BASE_URL ?? '').replace(/\/$/, '');
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -34,7 +34,7 @@ export const listingColumns = `
   l.category_id, c.name AS category_name, l.seller_id, l.seller_name, l.quantity,
   l.product_type, l.display_style, l.attributes, l.created_at,
   COALESCE((
-    SELECT json_agg(json_build_object('type', m.media_type, 'key', m.object_key) ORDER BY m.sort_order)
+    SELECT json_agg(json_build_object('type', m.media_type, 'key', m.object_key, 'thumb', m.thumbnail_key, 'upload', m.upload_id) ORDER BY m.sort_order)
     FROM listing_media m WHERE m.listing_id = l.id
   ), '[]'::json) AS media
 `;
@@ -58,10 +58,25 @@ export function mapListingRow(row: Record<string, any>): Listing {
     attributes: row.attributes && typeof row.attributes === 'object' ? row.attributes : {},
     // Media only resolves to a URL once a media store is configured; until then cards use type artwork.
     media: mediaBaseUrl
-      ? media.map((item: { type: 'image' | 'video'; key: string }) => ({ type: item.type, url: `${mediaBaseUrl}/${encodeURI(item.key)}` }))
+      ? media.map((item: { type: 'image' | 'video'; key: string; thumb?: string | null; upload?: string | null }) => ({
+        type: item.type,
+        url: `${mediaBaseUrl}/${encodeURI(item.key)}`,
+        thumbnailUrl: item.thumb ? `${mediaBaseUrl}/${encodeURI(item.thumb)}` : null,
+        uploadId: item.upload ?? null,
+      }))
       : [],
     createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : String(row.created_at),
   };
+}
+
+/** The upload ids a seller sent, in display order; undefined when the request doesn't touch media. */
+function mediaIdsFrom(body: unknown): string[] | undefined | { error: string } {
+  const value = (body as Record<string, unknown> | null)?.mediaIds;
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value) || value.length > 11 || !value.every((id) => typeof id === 'string' && uuidPattern.test(id))) {
+    return { error: 'The photo list wasn’t valid. Reload the page and try again.' };
+  }
+  return value as string[];
 }
 
 function text(value: unknown) {
@@ -135,7 +150,18 @@ export function validateListingInput(body: Record<string, unknown> | undefined, 
 export function createListingsRouter(pool: Pool, authenticate: Authenticate) {
   const router = Router();
   const market = getMarketConfiguration();
-  const requireSeller = requireAnyRole([...sellerRoles]);
+  // Any seller who has applied (and isn't declined or suspended) can prepare drafts; publishing needs approval.
+  const requireSeller: RequestHandler = async (request: AuthenticatedRequest, response, next) => {
+    try {
+      const seller = await sellerForRequest(request);
+      if (!seller) return void response.status(403).json({ error: 'Apply to become a seller before creating listings.' });
+      if (['rejected', 'suspended'].includes(seller.verification_status)) return void response.status(403).json({ error: 'Your seller account can’t create or change listings right now.' });
+      next();
+    } catch (error) {
+      console.error('Seller check failed', error);
+      response.status(503).json({ error: 'Your seller account is temporarily unavailable.' });
+    }
+  };
 
   async function sellerForRequest(request: AuthenticatedRequest) {
     const userId = await findPlatformUserId(pool, request.user!);
@@ -261,17 +287,37 @@ export function createListingsRouter(pool: Pool, authenticate: Authenticate) {
         response.status(403).json({ error: 'Your listing was not published. Listings go live once your seller account is verified.' });
         return;
       }
-      const result = await pool.query(`
-        INSERT INTO listings (
-          title, description, price_minor, currency, condition, category_id, seller_id, seller_name,
-          quantity, product_type, display_style, attributes, status, country_code
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
-        RETURNING id, status
-      `, [
-        listing.title, listing.description, listing.priceMinor, market.currency, listing.condition,
-        listing.categoryId, seller.id, seller.display_name, listing.quantity, listing.productType,
-        listing.displayStyle, JSON.stringify(listing.attributes), wantsPublish ? 'published' : 'draft', market.countryCode,
-      ]);
+      const mediaIds = mediaIdsFrom(request.body);
+      if (mediaIds && 'error' in mediaIds) return void response.status(400).json({ error: mediaIds.error });
+      const client = await pool.connect();
+      let result;
+      try {
+        await client.query('BEGIN');
+        result = await client.query(`
+          INSERT INTO listings (
+            title, description, price_minor, currency, condition, category_id, seller_id, seller_name,
+            quantity, product_type, display_style, attributes, status, country_code
+          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+          RETURNING id, status
+        `, [
+          listing.title, listing.description, listing.priceMinor, market.currency, listing.condition,
+          listing.categoryId, seller.id, seller.display_name, listing.quantity, listing.productType,
+          listing.displayStyle, JSON.stringify(listing.attributes), wantsPublish ? 'published' : 'draft', market.countryCode,
+        ]);
+        if (mediaIds?.length) {
+          const attached = await attachMediaToListing(client, seller.id, result.rows[0].id, mediaIds);
+          if ('error' in attached) {
+            await client.query('ROLLBACK');
+            return void response.status(400).json({ error: attached.error });
+          }
+        }
+        await client.query('COMMIT');
+      } catch (error) {
+        await client.query('ROLLBACK').catch(() => undefined);
+        throw error;
+      } finally {
+        client.release();
+      }
       await recordActivity(pool, request, 'seller', 'seller.listing_created', {
         subjectType: 'listing',
         subjectId: result.rows[0].id,
@@ -327,20 +373,43 @@ export function createListingsRouter(pool: Pool, authenticate: Authenticate) {
         values.push(status);
         updates.push(`status = $${values.length}`);
       }
-      if (!updates.length) {
+      const mediaIds = mediaIdsFrom(request.body);
+      if (mediaIds && 'error' in mediaIds) return void response.status(400).json({ error: mediaIds.error });
+      if (!updates.length && !mediaIds) {
         response.status(400).json({ error: 'Nothing to update.' });
         return;
       }
       values.push(listingId, seller.id);
-      const result = await pool.query(`
-        UPDATE listings SET ${updates.join(', ')}, updated_at = NOW()
-        WHERE id = $${values.length - 1} AND seller_id = $${values.length}
-        RETURNING id, status, display_style
-      `, values);
-      if (!result.rowCount) {
-        response.status(404).json({ error: 'Listing not found.' });
-        return;
+      const client = await pool.connect();
+      let result;
+      let removedKeys: string[] = [];
+      try {
+        await client.query('BEGIN');
+        result = await client.query(`
+          UPDATE listings SET ${[...updates, 'updated_at = NOW()'].join(', ')}
+          WHERE id = $${values.length - 1} AND seller_id = $${values.length}
+          RETURNING id, status, display_style
+        `, values);
+        if (!result.rowCount) {
+          await client.query('ROLLBACK');
+          return void response.status(404).json({ error: 'Listing not found.' });
+        }
+        if (mediaIds) {
+          const attached = await attachMediaToListing(client, seller.id, listingId, mediaIds);
+          if ('error' in attached) {
+            await client.query('ROLLBACK');
+            return void response.status(400).json({ error: attached.error });
+          }
+          removedKeys = attached.removedKeys;
+        }
+        await client.query('COMMIT');
+      } catch (error) {
+        await client.query('ROLLBACK').catch(() => undefined);
+        throw error;
+      } finally {
+        client.release();
       }
+      void deleteMediaObjects(removedKeys);
       await recordActivity(pool, request, 'seller', 'seller.listing_updated', {
         subjectType: 'listing',
         subjectId: listingId,

@@ -28,7 +28,8 @@ function Wrapper({ listing, linked, className, children }: { listing: Listing; l
 
 export default function ListingCard({ listing, locale, linked = true }: CardProps) {
   const price = formatMoney(listing.priceMinor, listing.currency, locale);
-  const image = listing.media.find((item) => item.type === 'image')?.url;
+  const cover = listing.media.find((item) => item.type === 'image');
+  const image = cover?.thumbnailUrl ?? cover?.url;
   const art = <PatternArt type={listing.productType} imageUrl={image} label={listing.title} />;
   const style = listing.displayStyle;
 
@@ -96,13 +97,18 @@ export default function ListingCard({ listing, locale, linked = true }: CardProp
   }
 
   if (style === 'gallery') {
-    const extra = Math.max(listing.media.filter((item) => item.type === 'image').length - 1, 0);
+    // The strip shows the next photos after the cover; type artwork fills in when there are fewer.
+    const photos = listing.media.filter((item) => item.type === 'image');
+    const strip = [photos[1], photos[2]].map((photo, index) => photo
+      ? <PatternArt key={index} type={listing.productType} imageUrl={photo.thumbnailUrl ?? photo.url} label="" />
+      : <span key={index}>{art}</span>);
+    const extra = Math.max(photos.length - 3, 0);
     return (
       <Wrapper listing={listing} linked={linked} className="card card-gallery">
         <span className="card-art">{art}</span>
         <span className="thumb-strip" aria-hidden="true">
-          <span className="thumb">{art}</span>
-          <span className="thumb">{art}</span>
+          <span className="thumb">{strip[0]}</span>
+          <span className="thumb">{strip[1]}</span>
           <span className="thumb thumb-count">{extra ? `+${extra}` : 'More'}</span>
         </span>
         <span className="card-title">{listing.title}</span>

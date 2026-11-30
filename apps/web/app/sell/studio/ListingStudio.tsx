@@ -16,6 +16,7 @@ import {
 } from '@katondo/contracts';
 import ListingCard from '../../../components/ListingCard';
 import PatternArt from '../../../components/PatternArt';
+import MediaUploader, { type UploadedMedia } from './MediaUploader';
 import { apiUrl } from '../../../lib/catalogue';
 import { getUserManager, isCurrentUser } from '../../../lib/oidc';
 
@@ -59,6 +60,9 @@ export default function ListingStudio({ market, categories }: { market: MarketCo
   const [message, setMessage] = useState<{ tone: 'info' | 'error' | 'success'; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const [sellerState, setSellerState] = useState<SellerState>('checking');
+  const [media, setMedia] = useState<UploadedMedia[]>([]);
+  const readyMedia = useMemo(() => media.filter((item) => item.state === 'ready' && item.id), [media]);
+  const mediaBusy = media.some((item) => item.state === 'uploading');
 
   const type = productType ? getProductType(productType) : null;
 
@@ -111,9 +115,9 @@ export default function ListingStudio({ market, categories }: { market: MarketCo
     productType: productType ?? 'general',
     displayStyle,
     attributes,
-    media: [],
+    media: readyMedia.map((item) => ({ type: item.type, url: item.url ?? '', thumbnailUrl: item.thumbnailUrl })),
     createdAt: new Date().toISOString(),
-  }), [title, description, priceMinor, market.currency, condition, categoryId, categories, type, quantity, productType, displayStyle, attributes]);
+  }), [title, description, priceMinor, market.currency, condition, categoryId, categories, type, quantity, productType, displayStyle, attributes, readyMedia]);
 
   async function save(publish: boolean) {
     setMessage(null);
@@ -129,6 +133,7 @@ export default function ListingStudio({ market, categories }: { market: MarketCo
         body: JSON.stringify({
           title, description, priceMinor, quantity: Number(quantity), condition, categoryId,
           productType, displayStyle, attributes, publish,
+          mediaIds: readyMedia.map((item) => item.id),
         }),
       });
       if (!response.ok) throw new Error(await readError(response));
@@ -218,7 +223,12 @@ export default function ListingStudio({ market, categories }: { market: MarketCo
                   </label>
                 ))}
               </div>
-              <p className="studio-hint">Photo and video uploads arrive with media storage. Until then, listings show artwork for their type.</p>
+              <MediaUploader
+                token={user?.access_token ?? null}
+                items={media}
+                onChange={setMedia}
+                disabledReason={canSave ? null : 'Photos and videos can be added once you’ve applied to sell.'}
+              />
               <div className="studio-nav">
                 <button type="button" className="button-quiet" onClick={() => setStep(0)}>Back</button>
                 <button type="button" className="button-primary" disabled={!detailsComplete} onClick={() => setStep(2)}>Choose how it looks</button>
@@ -274,8 +284,8 @@ export default function ListingStudio({ market, categories }: { market: MarketCo
               {message && <p className={`studio-message ${message.tone}`} role="status">{message.text}</p>}
               <div className="studio-nav">
                 <button type="button" className="button-quiet" onClick={() => setStep(2)}>Back</button>
-                {canSave && <button type="button" className="button-quiet" disabled={saving} onClick={() => save(false)}>Save draft</button>}
-                {canPublish && <button type="button" className="button-primary" disabled={saving} onClick={() => save(true)}>{saving ? 'Publishing…' : 'Publish'}</button>}
+                {canSave && <button type="button" className="button-quiet" disabled={saving || mediaBusy} onClick={() => save(false)}>Save draft</button>}
+                {canPublish && <button type="button" className="button-primary" disabled={saving || mediaBusy} onClick={() => save(true)}>{saving ? 'Publishing…' : mediaBusy ? 'Waiting for uploads…' : 'Publish'}</button>}
                 {!canSave && notice?.action && <a className="button-primary" href={notice.action.href}>{notice.action.label}</a>}
               </div>
             </section>

@@ -51,6 +51,8 @@ This repository now has a deployment path for the web storefront on Netlify and 
 | `EMAIL_FROM` | Sender address from the connected email domain, e.g. `DoNotReply@<domain>` |
 | `EMAIL_REPLY_TO` | Where replies go, e.g. the support inbox (optional) |
 | `EMAIL_TEST_TO` | One-off check: sends one test email to this address when the API starts (at most once a day). Remove afterwards |
+| `MEDIA_S3_ENDPOINT`, `MEDIA_S3_BUCKET`, `MEDIA_S3_ACCESS_KEY_ID`, `MEDIA_S3_SECRET_ACCESS_KEY`, `MEDIA_S3_REGION` | Photo and video storage. On Railway these are references to the `katondo-media` bucket's credentials (`${{katondo-media.ENDPOINT}}` and so on) |
+| `MEDIA_BASE_URL` | Public address of the API's `/media` route, e.g. `https://katondoapi-production.up.railway.app/media` |
 | `PUBLIC_WEB_URL` | Website address used in email links, e.g. `https://katondo.netlify.app` |
 | `ACCOUNT_RECOVERY_HOLD_HOURS` | Hours a lost-email recovery waits before staff may approve it (default `72`) |
 | `PRIVACY_REQUEST_RESPONSE_DAYS` | Days to answer a personal-data request (default `30`; confirm the legal deadline with counsel) |
@@ -156,4 +158,13 @@ Emails sent: help-request replies and decisions (people without an account get t
 Setup in Azure (PMCS subscription): create an **Email Communication Services** resource and add a domain (the free Azure-managed domain for testing; your own domain with its DNS records for launch), create a **Communication Services** resource and connect the domain to it, then copy its connection string into Railway as `ACS_CONNECTION_STRING`.
 
 Current setup (2026-11-27): Azure-managed domain, sender `DoNotReply@738dd467-8d3f-4d88-b0cb-1cbdb0e84509.azurecomm.net` (Europe). Move to an own domain before launch.
+
+## Photos and videos
+
+Code: `apps/api/src/media.ts`, migration `016_media_uploads.sql`, web `apps/web/app/sell/studio/MediaUploader.tsx`. Storage: Railway bucket `katondo-media` (Amsterdam, private). Sellers who have applied (any status except declined or suspended) upload through `POST /api/seller/media`:
+- **Photos** (JPEG, PNG, WebP; HEIC is converted to JPEG in the browser where it can be read; up to 15 MB) are turned upright, shrunk to at most 1600 px, saved as WebP with a 480 px thumbnail, and stripped of hidden details such as GPS location. The browser also shrinks large photos before sending, to save the seller's data.
+- **Videos** (MP4, MOV, WebM, up to 60 MB) are stored as sent; their location details are not removed, and the upload screen says so.
+- Up to 10 photos and 1 video per listing, 200 uploads per seller per day.
+
+Files are shown through `GET /media/<key>`, which redirects to a signed link valid for an hour, so the bucket stays private and viewing costs nothing extra (Railway bucket downloads are free). Uploads not used on a listing within a day are deleted hourly; files removed from a listing are deleted when it's saved; a closed account's files are deleted when it's anonymised. Live streaming is separate and not built yet (see the live-streaming comparison sheet).
 

@@ -28,7 +28,7 @@ Multi-vendor marketplace (iOS, Android, web). Launch market: **Zambia** (ZMW, en
 - `apps/api` Express API (OIDC/JWT auth boundary, roles, activity tracking, release controls).
 - `apps/mobile` Expo (iOS/Android), id `com.katondo.marketplace`. Native screens: home (`app/index.tsx`), listing (`app/listing/[id].tsx`), shop with reviews (`app/shop/[id].tsx`). Shared theme/logo/artwork/stars in `components/kit.tsx`. Browse, search, sell, account and order reviews still open the website until in-app sign-in exists.
 - `packages/contracts` shared TypeScript types. Must build before web/api.
-- `infra/postgres/migrations` 001–015 (latest: 015 email outbox). `infra/keycloak` scaffold (not deployed).
+- `infra/postgres/migrations` 001–016 (latest: 016 photo and video uploads). `infra/keycloak` scaffold (not deployed).
 
 ## Commands
 - `npm run typecheck`, `npm run build`
@@ -66,5 +66,8 @@ Multi-vendor marketplace (iOS, Android, web). Launch market: **Zambia** (ZMW, en
 ## Email notifications
 - Built 2026-11-27 (`apps/api/src/email.ts`): queued outbox, Azure Communication Services, retries, 30-day retention, no open tracking. Off until `EMAIL_ENABLED=true` and the owner has created the Azure resources and put `ACS_CONNECTION_STRING` in Railway. Details in `DEPLOYMENT.md` → Email notifications.
 
+## Photos and videos
+- Built 2026-11-30 (`apps/api/src/media.ts`): Railway bucket `katondo-media` (Amsterdam), uploads through the API, photos re-encoded to WebP without GPS, `/media/<key>` redirects to signed links. Sellers under review can save drafts with photos; only approved sellers publish. Live streaming is a separate, later piece (compare Amazon IVS and Cloudflare Stream from Lusaka before choosing). Details in `DEPLOYMENT.md`.
+
 ## Still to build (after sign-in)
-Payments + payouts (shortlist: Lenco/BroadPay + a second licensed provider; mobile money and cards), seller identity/business verification, delivery (Lusaka pilot with courier panel), media storage, auctions + live bidding, livestream (prototype Amazon IVS behind an adapter), returns/disputes/refunds, SMS notifications, monitoring, backup/restore tests, security review, app-store releases.
+Payments + payouts (shortlist: Lenco/BroadPay + a second licensed provider; mobile money and cards), seller identity/business verification, delivery (Lusaka pilot with courier panel), auctions + live bidding, livestream (prototype Amazon IVS behind an adapter), returns/disputes/refunds, SMS notifications, monitoring, backup/restore tests, security review, app-store releases.

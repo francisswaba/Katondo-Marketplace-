@@ -7,6 +7,7 @@ import { getMarketConfiguration } from './market.js';
 import { accountRestoreDays } from '@katondo/contracts';
 import { createSystemSupportCase } from './support.js';
 import { queueEmail } from './email.js';
+import { deleteMediaObjects } from './media.js';
 
 type Authenticate = (request: AuthenticatedRequest, response: Response, next: NextFunction) => Promise<void>;
 
@@ -253,6 +254,7 @@ export async function purgeClosedAccounts(pool: Pool) {
   let count = 0;
   for (const row of due.rows as Array<{ id: string; identity_object_id: string | null }>) {
     const client = await pool.connect();
+    const mediaToDelete: string[] = [];
     try {
       await client.query('BEGIN');
       const locked = await client.query(`SELECT id FROM users WHERE id = $1 AND status = 'pending_deletion' FOR UPDATE SKIP LOCKED`, [row.id]);
@@ -264,6 +266,12 @@ export async function purgeClosedAccounts(pool: Pool) {
       await client.query(`UPDATE conversations SET buyer_display_name = 'Closed account' WHERE buyer_user_id = $1`, [row.id]);
       await client.query(`UPDATE sellers SET display_name = 'Closed shop', storefront_tagline = NULL WHERE user_id = $1`, [row.id]);
       await client.query(`UPDATE listings SET status = 'removed', paused_reason = NULL, updated_at = NOW() WHERE seller_id IN (SELECT id FROM sellers WHERE user_id = $1)`, [row.id]);
+      // Photos and videos of a closed shop are deleted, not just hidden.
+      const media = await client.query(`
+        DELETE FROM media_uploads WHERE seller_id IN (SELECT id FROM sellers WHERE user_id = $1) RETURNING object_key, thumbnail_key
+      `, [row.id]);
+      await client.query(`DELETE FROM listing_media WHERE listing_id IN (SELECT id FROM listings WHERE seller_id IN (SELECT id FROM sellers WHERE user_id = $1))`, [row.id]);
+      mediaToDelete.push(...media.rows.flatMap((item) => [item.object_key, item.thumbnail_key]));
       await client.query(`UPDATE support_cases SET contact_name = NULL, contact_email = NULL, contact_phone = NULL WHERE requester_user_id = $1`, [row.id]);
       // Seller verification records (legal name, NRC, PACRA number) are kept; the contact phone is not.
       await client.query(`UPDATE seller_applications SET contact_phone = NULL WHERE seller_id IN (SELECT id FROM sellers WHERE user_id = $1)`, [row.id]);
@@ -282,6 +290,7 @@ export async function purgeClosedAccounts(pool: Pool) {
       });
       await client.query(`INSERT INTO audit_events (actor_user_id, event_type, subject_type, subject_id, details) VALUES (NULL, 'account.anonymised', 'user', $1, '{}')`, [row.id]);
       await client.query('COMMIT');
+      await deleteMediaObjects(mediaToDelete);
       count += 1;
     } catch (error) {
       await client.query('ROLLBACK').catch(() => undefined);

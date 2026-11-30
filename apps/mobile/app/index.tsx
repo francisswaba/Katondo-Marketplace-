@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { productTypes, type CatalogueResponse } from '@katondo/contracts';
 import ListingTile from '../components/ListingTile';
 import {
-  BrandMark, PulseRing, ThemeSwitch, TypeArt, apiUrl, formatPrice, rounded, useTheme, webUrl, type Theme,
+  BrandMark, PulseRing, ThemeSwitch, TypeArt, apiUrl, photoAt, formatPrice, rounded, useTheme, webUrl, type Theme,
 } from '../components/kit';
 
 export default function MarketplaceHome() {
@@ -72,7 +72,7 @@ export default function MarketplaceHome() {
             <Text style={[s.sectionTitle, { marginTop: 0, fontSize: 19 }]}>Everyday buys</Text>
             {quick.map((listing) => (
               <Pressable key={listing.id} accessibilityRole="link" onPress={() => router.push(`/listing/${listing.id}`)} style={s.quickRow}>
-                <View style={{ width: 48 }}><TypeArt type={listing.productType} height={48} radius={12} /></View>
+                <View style={{ width: 48 }}><TypeArt type={listing.productType} height={48} radius={12} uri={photoAt(listing, 0)} /></View>
                 <View style={{ flex: 1 }}><Text style={s.title} numberOfLines={1}>{listing.title}</Text><Text style={s.muted}>{listing.sellerName}</Text></View>
                 <Text style={s.price}>{formatPrice(listing.priceMinor, listing.currency, locale)}</Text>
               </Pressable>
