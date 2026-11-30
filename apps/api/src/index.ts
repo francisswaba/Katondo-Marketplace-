@@ -503,8 +503,13 @@ app.post('/api/admin/seller-applications/:sellerId/review', authenticate, requir
   const sellerId = Array.isArray(request.params.sellerId) ? request.params.sellerId[0] : request.params.sellerId;
   const status = request.body?.status;
   const reason = typeof request.body?.reason === 'string' ? request.body.reason.trim() : '';
-  if (!['in_review', 'rejected'].includes(status) || reason.length < 3 || reason.length > 500) {
+  if (!['in_review', 'verified', 'rejected'].includes(status) || reason.length < 3 || reason.length > 500) {
     response.status(400).json({ error: 'Choose a review status and provide a reason of 3 to 500 characters.' });
+    return;
+  }
+  // Only a person can approve a seller: service agents never hold these roles, but check anyway.
+  if (status === 'verified' && request.user!.actorType !== 'staff') {
+    response.status(403).json({ error: 'Only a member of staff can approve a seller.' });
     return;
   }
 
@@ -512,6 +517,19 @@ app.post('/api/admin/seller-applications/:sellerId/review', authenticate, requir
   try {
     await client.query('BEGIN');
     const reviewerUserId = await ensurePlatformUser(client, request.user!);
+    if (status === 'verified') {
+      const applicant = await client.query(`SELECT user_id, verification_status FROM sellers WHERE id = $1`, [sellerId]);
+      if (applicant.rows[0]?.user_id === reviewerUserId) {
+        await client.query('ROLLBACK');
+        response.status(403).json({ error: 'You can’t approve your own seller application. Another member of staff must do it.' });
+        return;
+      }
+      if (applicant.rows[0] && applicant.rows[0].verification_status !== 'in_review') {
+        await client.query('ROLLBACK');
+        response.status(409).json({ error: 'Move the application to review and check the details before approving it.' });
+        return;
+      }
+    }
     const updated = await client.query(`
       UPDATE sellers SET verification_status = $2
       WHERE id = $1 AND verification_status IN ('pending', 'in_review')
@@ -532,18 +550,18 @@ app.post('/api/admin/seller-applications/:sellerId/review', authenticate, requir
     `, [sellerId, status, reason, reviewerUserId]);
     await client.query(`
       INSERT INTO audit_events (actor_user_id, event_type, subject_type, subject_id, details)
-      VALUES ($1, 'seller.application_reviewed', 'seller', $2, jsonb_build_object('status', $3, 'reason', $4))
+      VALUES ($1, 'seller.application_reviewed', 'seller', $2, jsonb_build_object('status', $3::text, 'reason', $4::text))
     `, [reviewerUserId, sellerId, status, reason]);
     await client.query('COMMIT');
     await recordActivity(pool, request, 'staff', 'staff.seller_application_reviewed', {
       subjectType: 'seller', subjectId: sellerId, metadata: { status },
     });
-    if (status === 'rejected') {
+    if (status === 'rejected' || status === 'verified') {
       void pool.query(`
         SELECT u.id, u.email, s.display_name, a.legal_name FROM sellers s
         JOIN users u ON u.id = s.user_id JOIN seller_applications a ON a.seller_id = s.id WHERE s.id = $1
       `, [sellerId]).then((found) => found.rows[0] && queueEmail(pool, {
-        to: found.rows[0].email, userId: found.rows[0].id, template: 'seller_application_rejected',
+        to: found.rows[0].email, userId: found.rows[0].id, template: status === 'verified' ? 'seller_application_approved' : 'seller_application_rejected',
         params: { name: found.rows[0].legal_name, shopName: found.rows[0].display_name, reason },
       })).catch(() => undefined);
     }

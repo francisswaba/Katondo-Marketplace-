@@ -58,3 +58,8 @@ h1 em,.seller-intro h1 em{font-style:normal;color:inherit;letter-spacing:inherit
 .policy-actions{display:flex;align-items:center;gap:16px;margin-top:4px}
 .policy-actions .button-primary[disabled]{opacity:.5;cursor:not-allowed}
 .policy-small{font-size:13px}
+
+/* Listing studio: seller status shown before any work is done */
+.studio-gate{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px;margin:0 0 20px;padding:16px 18px;border-radius:16px;background:var(--malachite-pale);color:var(--ink)}
+.studio-gate p{margin:0;max-width:62ch;line-height:1.5}
+.studio-gate .button-primary{flex:none;text-decoration:none}

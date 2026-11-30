@@ -25,7 +25,7 @@ export type EmailTemplate =
   | 'recovery_received' | 'recovery_alert_old_email'
   | 'new_message'
   | 'account_closing' | 'account_restored'
-  | 'seller_application_received' | 'seller_application_rejected'
+  | 'seller_application_received' | 'seller_application_approved' | 'seller_application_rejected'
   | 'email_test';
 
 const provider = () => (process.env.EMAIL_PROVIDER || 'acs').toLowerCase();
@@ -169,6 +169,13 @@ function compose(template: EmailTemplate, params: Params): Rendered {
       return { subject: 'Katondo email is working', blocks: [
         { p: 'This is a test from Katondo’s email system. If you can read it, emails from Katondo are being delivered.' },
         { p: `Sent from ${text(params.from)} at ${date(params.at)}.` },
+      ] };
+    case 'seller_application_approved':
+      return { subject: 'You’re approved to sell on Katondo', blocks: [
+        { p: `Hi ${name},` },
+        { p: `Good news: your shop “${text(params.shopName)}” is approved. You can now publish listings on Katondo.` },
+        { button: { label: 'Create a listing', href: `${webUrl()}/sell/studio` } },
+        { p: 'Describe items honestly, use real photos, and keep payments and conversations on Katondo where you can.' },
       ] };
     case 'seller_application_rejected':
       return { subject: 'About your seller application', blocks: [

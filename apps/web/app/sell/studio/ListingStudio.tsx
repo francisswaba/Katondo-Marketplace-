@@ -26,6 +26,18 @@ const categoryForType: Partial<Record<ProductType, string>> = {
   home: 'home-living', food: 'food-groceries', agriculture: 'farm-agriculture', handmade: 'art-handmade', services: 'services',
 };
 
+type SellerState = 'checking' | 'signed-out' | 'none' | 'pending' | 'in_review' | 'verified' | 'rejected' | 'suspended' | 'unavailable';
+
+const sellerNotices: Record<Exclude<SellerState, 'checking' | 'verified'>, { text: string; action?: { label: string; href: string } }> = {
+  'signed-out': { text: 'You can try the studio and preview a listing. To save or publish, sign in and apply to sell.', action: { label: 'Apply to sell', href: '/sell' } },
+  none: { text: 'You can try the studio and preview a listing, but you need an approved seller account to save or publish it.', action: { label: 'Apply to sell', href: '/sell' } },
+  pending: { text: 'We’re checking your seller application. You can save drafts now; you can publish once you’re approved.' },
+  in_review: { text: 'We’re checking your seller application. You can save drafts now; you can publish once you’re approved.' },
+  rejected: { text: 'Your seller application wasn’t approved, so you can’t save or publish listings. We emailed you the reason.', action: { label: 'Ask for a second look', href: '/help/new?category=seller_decision' } },
+  suspended: { text: 'Your shop is suspended, so you can’t save or publish listings.', action: { label: 'Get help', href: '/help/new?category=seller_decision' } },
+  unavailable: { text: 'We couldn’t check your seller account just now. You can keep working on the preview and try saving later.' },
+};
+
 async function readError(response: Response) {
   const payload = await response.json().catch(() => null) as { error?: string } | null;
   return payload?.error || 'Something went wrong. Try again.';
@@ -46,12 +58,28 @@ export default function ListingStudio({ market, categories }: { market: MarketCo
   const [user, setUser] = useState<User | null>(null);
   const [message, setMessage] = useState<{ tone: 'info' | 'error' | 'success'; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [sellerState, setSellerState] = useState<SellerState>('checking');
 
   const type = productType ? getProductType(productType) : null;
 
   useEffect(() => {
-    getUserManager()?.getUser().then((current) => setUser(isCurrentUser(current) ? current : null)).catch(() => setUser(null));
+    getUserManager()?.getUser().then((current) => {
+      const signedIn = isCurrentUser(current) ? current : null;
+      setUser(signedIn);
+      if (!signedIn) return setSellerState('signed-out');
+      fetch(`${apiUrl}/api/seller/onboarding`, { headers: { Authorization: `Bearer ${signedIn.access_token}` } })
+        .then(async (response) => {
+          if (!response.ok) return setSellerState('unavailable');
+          const payload = await response.json() as { application: { verification_status: SellerState } | null };
+          setSellerState(payload.application?.verification_status ?? 'none');
+        })
+        .catch(() => setSellerState('unavailable'));
+    }).catch(() => { setUser(null); setSellerState('signed-out'); });
   }, []);
+
+  const canSave = ['pending', 'in_review', 'verified', 'unavailable'].includes(sellerState);
+  const canPublish = sellerState === 'verified' || sellerState === 'unavailable';
+  const notice = sellerState === 'checking' || sellerState === 'verified' ? null : sellerNotices[sellerState];
 
   function chooseType(id: ProductType) {
     const next = getProductType(id);
@@ -119,6 +147,12 @@ export default function ListingStudio({ market, categories }: { market: MarketCo
 
   return (
     <div className="studio">
+      {notice && (
+        <div className="studio-gate" role="status">
+          <p>{notice.text}</p>
+          {notice.action && <a className="button-primary" href={notice.action.href}>{notice.action.label}</a>}
+        </div>
+      )}
       <ol className="studio-steps">
         {steps.map((label, index) => (
           <li key={label} aria-current={index === step ? 'step' : undefined} className={index < step ? 'done' : undefined}>
@@ -235,12 +269,14 @@ export default function ListingStudio({ market, categories }: { market: MarketCo
                 <div><dt>Shop layout</dt><dd>{storefrontLayouts.find((layout) => layout.id === shopLayout)?.label}</dd></div>
                 <div><dt>Price</dt><dd>{new Intl.NumberFormat(market.locale, { style: 'currency', currency: market.currency }).format(priceMinor / 100)}</dd></div>
               </dl>
-              <p className="studio-hint">New sellers can save drafts straight away. Listings go live once your seller account is verified.</p>
+              {canSave && !canPublish && <p className="studio-hint">You can save this as a draft now and publish it once your seller account is approved.</p>}
+              {!canSave && notice && <p className="studio-hint">{notice.text}</p>}
               {message && <p className={`studio-message ${message.tone}`} role="status">{message.text}</p>}
               <div className="studio-nav">
                 <button type="button" className="button-quiet" onClick={() => setStep(2)}>Back</button>
-                <button type="button" className="button-quiet" disabled={saving} onClick={() => save(false)}>Save draft</button>
-                <button type="button" className="button-primary" disabled={saving} onClick={() => save(true)}>{saving ? 'Publishing…' : 'Publish'}</button>
+                {canSave && <button type="button" className="button-quiet" disabled={saving} onClick={() => save(false)}>Save draft</button>}
+                {canPublish && <button type="button" className="button-primary" disabled={saving} onClick={() => save(true)}>{saving ? 'Publishing…' : 'Publish'}</button>}
+                {!canSave && notice?.action && <a className="button-primary" href={notice.action.href}>{notice.action.label}</a>}
               </div>
             </section>
           )}
