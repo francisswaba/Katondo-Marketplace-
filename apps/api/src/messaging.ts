@@ -153,7 +153,7 @@ export function createMessagingRouter(pool: Pool, authenticate: Authenticate) {
 
   // Public: which optional features are switched on, so apps can show or hide them.
   router.get('/api/features', (_request, response) => {
-    const payload: FeatureFlags = { reviews: reviewsEnabled(), messaging: messagingEnabled(), support: supportEnabled() };
+    const payload: FeatureFlags = { reviews: reviewsEnabled(), messaging: messagingEnabled(), support: supportEnabled(), checkout: process.env.CHECKOUT_ENABLED === 'true' };
     response.json(payload);
   });
 

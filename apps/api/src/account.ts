@@ -141,7 +141,7 @@ export function createAccountRouter(pool: Pool, authenticate: Authenticate) {
       const userId = await ensurePlatformUser(client, request.user!);
       const open = await client.query(`
         SELECT COUNT(*) FROM orders o JOIN sellers s ON s.id = o.seller_id
-        WHERE (o.buyer_user_id = $1 OR s.user_id = $1) AND o.status IN ('pending', 'paid', 'dispatched')
+        WHERE (o.buyer_user_id = $1 OR s.user_id = $1) AND o.status IN ('pending', 'confirmed', 'ready_for_collection', 'dispatched', 'paid')
       `, [userId]);
       if (Number(open.rows[0].count) > 0) {
         return void response.status(409).json({ error: 'Finish or cancel your open orders before closing your account.' });

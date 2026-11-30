@@ -11,6 +11,7 @@ import ReviewModerationPanel from './ReviewModerationPanel';
 import ConversationReportsPanel from './ConversationReportsPanel';
 import SupportQueuePanel from './SupportQueuePanel';
 import StaffAccessPanel from './StaffAccessPanel';
+import OrdersPanel from './OrdersPanel';
 
 type Capabilities = {
   accessWorkspace: boolean;
@@ -377,6 +378,7 @@ export default function AdminWorkspaceClient() {
                 ? <button type="button" disabled={saving === `review-${application.id}`} onClick={() => reviewApplication(application.id, 'verified')}>Approve seller</button>
                 : <button type="button" disabled={saving === `review-${application.id}`} onClick={() => reviewApplication(application.id, 'in_review')}>Move to review</button>}<button className="danger-button" type="button" disabled={saving === `review-${application.id}`} onClick={() => reviewApplication(application.id, 'rejected')}>Decline</button></div></div>}</article>)}{applications.length === 0 && <div className="admin-empty">No seller applications are waiting for action.</div>}</div></section>}
 
+      {session.capabilities.viewSupportCases && <OrdersPanel token={user.access_token} />}
       {session.capabilities.viewSupportCases && <SupportQueuePanel token={user.access_token} canHandle={Boolean(session.capabilities.handleSupportCases)} />}
 
       {session.capabilities.handleMessageReports && <ConversationReportsPanel token={user.access_token} />}

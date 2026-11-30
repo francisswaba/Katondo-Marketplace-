@@ -27,6 +27,7 @@ export type EmailTemplate =
   | 'account_closing' | 'account_restored'
   | 'seller_application_received' | 'seller_application_approved' | 'seller_application_rejected'
   | 'staff_access_granted' | 'staff_access_changed' | 'staff_access_removed'
+  | 'order_placed' | 'order_received' | 'order_confirmed' | 'order_ready' | 'order_dispatched' | 'order_completed' | 'order_cancelled'
   | 'email_test';
 
 const provider = () => (process.env.EMAIL_PROVIDER || 'acs').toLowerCase();
@@ -84,6 +85,7 @@ const roleNames: Record<string, string> = {
   finance_operator: 'finance', fulfilment_operator: 'delivery and fulfilment', platform_operator: 'platform operations', auditor: 'auditor (view only)',
 };
 const roleList = (value: unknown) => text(value).split(',').filter(Boolean).map((role) => roleNames[role] ?? role).join(', ');
+const orderUrl = (params: Params) => `${webUrl()}/orders/${encodeURIComponent(text(params.orderId))}`;
 const date = (value: unknown) => {
   const parsed = new Date(text(value));
   return Number.isNaN(parsed.getTime()) ? text(value) : parsed.toLocaleString('en-ZM', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Africa/Lusaka' });
@@ -189,6 +191,55 @@ function compose(template: EmailTemplate, params: Params): Rendered {
         { p: 'Hi,' },
         { p: 'Your staff access to Katondo has been removed. You can still use Katondo as a customer with the same account.' },
         { p: 'If you think this is a mistake, speak to your manager.' },
+      ] };
+    case 'order_placed':
+      return { subject: `Order ${ref} placed with ${text(params.sellerName)}`, blocks: [
+        { p: `Hi ${name},` },
+        { p: `Your order ${ref} for “${text(params.title)}” (${text(params.total)}) has gone to ${text(params.sellerName)}. They have 3 days to confirm it.` },
+        { p: params.fulfilment === 'seller_delivery'
+          ? 'They’ll deliver to the address you gave. Pay them directly when it arrives, once you’ve checked the item.'
+          : 'You’ll collect it. Agree a time and place in Katondo messages, and pay them directly when you collect, once you’ve checked the item.' },
+        { button: { label: 'See your order', href: orderUrl(params) } },
+        { p: 'Don’t pay before you’re sure the seller and the item are real.' },
+      ] };
+    case 'order_received':
+      return { subject: `New order ${ref} from ${firstName(params.buyerName)}`, blocks: [
+        { p: `Hi ${name},` },
+        { p: `${firstName(params.buyerName)} ordered “${text(params.title)}” (${text(params.total)}) for ${params.fulfilment === 'seller_delivery' ? 'delivery' : 'collection'}.` },
+        { p: 'Confirm it within 3 days, or it’s cancelled automatically and the stock goes back on your listing.' },
+        { button: { label: 'Confirm the order', href: orderUrl(params) } },
+      ] };
+    case 'order_confirmed':
+      return { subject: `${text(params.sellerName)} confirmed order ${ref}`, blocks: [
+        { p: `Hi ${name},` },
+        { p: `${text(params.sellerName)} has confirmed your order ${ref} for “${text(params.title)}”.${params.fulfilment === 'seller_delivery' ? ' They’ll let you know when it’s on its way.' : ' They’ll let you know when it’s ready to collect.'}` },
+        { button: { label: 'See your order', href: orderUrl(params) } },
+      ] };
+    case 'order_ready':
+      return { subject: `Order ${ref} is ready to collect`, blocks: [
+        { p: `Hi ${name},` },
+        { p: `“${text(params.title)}” is ready to collect from ${text(params.sellerName)}. Agree a time and place in Katondo messages. Meet somewhere public, check the item, then pay.` },
+        { button: { label: 'See your order', href: orderUrl(params) } },
+      ] };
+    case 'order_dispatched':
+      return { subject: `Order ${ref} is on its way`, blocks: [
+        { p: `Hi ${name},` },
+        { p: `${text(params.sellerName)} has sent “${text(params.title)}”. Check it when it arrives, then pay them directly and tap “I’ve received it”.` },
+        { button: { label: 'See your order', href: orderUrl(params) } },
+      ] };
+    case 'order_completed':
+      return { subject: `Order ${ref} is complete`, blocks: [
+        { p: `Hi ${name},` },
+        { p: `Order ${ref} for “${text(params.title)}” is complete.${params.reviews === 'yes' ? ` You can leave a review for the ${params.role === 'buyer' ? 'seller' : 'buyer'} within 14 days.` : ''}` },
+        { button: params.reviews === 'yes' ? { label: 'Leave a review', href: `${orderUrl(params)}/review` } : { label: 'See the order', href: orderUrl(params) } },
+        { p: 'If something isn’t right, open a help request from the order page.' },
+      ] };
+    case 'order_cancelled':
+      return { subject: `Order ${ref} was cancelled`, blocks: [
+        { p: `Hi ${name},` },
+        { p: `Order ${ref} for “${text(params.title)}” was cancelled${params.cancelledBy === 'buyer' ? ' by the buyer' : params.cancelledBy === 'seller' ? ' by the seller' : ''}.` },
+        ...(params.reason ? [{ quote: text(params.reason) }] : []),
+        { button: { label: 'See the order', href: orderUrl(params) } },
       ] };
     case 'email_test':
       return { subject: 'Katondo email is working', blocks: [

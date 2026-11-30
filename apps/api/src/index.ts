@@ -17,6 +17,7 @@ import { createAccountRouter, purgeClosedAccounts } from './account.js';
 import { queueEmail, startEmailWorker } from './email.js';
 import { createMediaRouter, startMediaCleanup } from './media.js';
 import { createStaffAccessRouter, grantedStaffRoles } from './staffAccess.js';
+import { createOrdersRouter, startOrderJobs } from './orders.js';
 import { createListingsRouter, listingColumns, mapListingRow } from './listings.js';
 import { productTypeIds } from '@katondo/contracts';
 import { recordActivity, scheduleActivityRetention } from './activity.js';
@@ -625,6 +626,7 @@ app.use(createAdministrationRouter(pool, authenticate));
 app.use(createAccountRouter(pool, authenticate));
 app.use(createMediaRouter(pool, authenticate));
 app.use(createStaffAccessRouter(pool, authenticate));
+app.use(createOrdersRouter(pool, authenticate));
 app.use(createListingsRouter(pool, authenticate));
 app.use(createReviewsRouter(pool, authenticate));
 app.use(createMessagingRouter(pool, authenticate));
@@ -633,6 +635,7 @@ app.use(createSupportRouter(pool, authenticate));
 scheduleActivityRetention(pool);
 startEmailWorker(pool);
 startMediaCleanup(pool);
+startOrderJobs(pool);
 
 // Anonymise accounts whose 30-day restore period has ended: shortly after start, then every 6 hours.
 const runAccountPurge = () => purgeClosedAccounts(pool).then((count) => {

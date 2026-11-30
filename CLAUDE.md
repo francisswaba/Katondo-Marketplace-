@@ -17,7 +17,7 @@ Multi-vendor marketplace (iOS, Android, web). Launch market: **Zambia** (ZMW, en
 - Each listing stores `product_type`, `display_style` and `attributes` (JSON, validated against the type's fields in `apps/api/src/listings.ts`).
 - Web cards render per style in `apps/web/components/ListingCard.tsx`; artwork per type in `PatternArt.tsx`. Seller flow: `/sell/studio`.
 - Logo: the "Live" mark, a rounded K with an orange live dot (`apps/web/components/BrandMark.tsx`; tab icon `apps/web/app/icon.svg`; app icons in `apps/mobile/assets/`). The K follows the theme colour; the dot is always live orange. App icons have no ring. A ring pulses from the dot only in live moments (`BrandMark live`, page loading, live badges, header while an auction runs via `SiteHeader live`). Reduced-motion settings freeze it.
-- Reviews: two-way (buyer rates seller, seller rates buyer), one per side per completed order, 14-day window, hidden until both have reviewed or the window closes, one public seller reply, staff hide/restore with audited reason. API `apps/api/src/reviews.ts`; web `components/ShopReviews.tsx`, `/orders/[orderId]/review`, staff `admin/ReviewModerationPanel.tsx`. Gated by `REVIEWS_ENABLED` (keep **off** until checkout creates orders). Buyer ratings are never public. The `orders` table is minimal and will grow with checkout.
+- Reviews: two-way (buyer rates seller, seller rates buyer), one per side per completed order, 14-day window, hidden until both have reviewed or the window closes, one public seller reply, staff hide/restore with audited reason. API `apps/api/src/reviews.ts`; web `components/ShopReviews.tsx`, `/orders/[orderId]/review`, staff `admin/ReviewModerationPanel.tsx`. Gated by `REVIEWS_ENABLED`. Buyer ratings are never public. Orders now come from checkout (see Cart, checkout and orders).
 - Messaging: buyer messages seller from a listing (one conversation per buyer per listing), safety warnings on phone numbers/emails/links/off-platform payment, block, report, rate limits; staff read only reported conversations, every read/removal/resolution audited; message text never in activity logs. API `apps/api/src/messaging.ts`; web `/messages`, `components/MessagesBadge.tsx`, staff `admin/ConversationReportsPanel.tsx`; app's listing screen links to the website's messages. Gated by `MESSAGING_ENABLED` (keep **off** until sign-in is live). `GET /api/features` reports which gated features are on.
 - Help and complaints: cases with reference `KT-YYYY-NNNNN`, categories (order problem, report listing/shop/review, account, seller decision, personal data, other), status, two-way conversation, staff internal notes, priority-based target times, overdue-first staff queue, one appeal ("second look") handled by a different staff member, all staff actions audited. Personal-data requests also work without an account (`/help/privacy`). API `apps/api/src/support.ts`; web `/help`, `/help/new`, `/help/privacy`, `/help/cases/[reference]`, Report links on listings/shops/reviews, staff `admin/SupportQueuePanel.tsx`. Gated by `SUPPORT_ENABLED` (keep **off** until sign-in is live and requests are staffed).
 - Design system (in `apps/web/app/styles.css`): malachite green brand, orange only for live/bidding, Apple system type (rounded for prices), chitenge-inspired patterns until real photos exist. Avoid generic AI-UI looks.
@@ -28,7 +28,7 @@ Multi-vendor marketplace (iOS, Android, web). Launch market: **Zambia** (ZMW, en
 - `apps/api` Express API (OIDC/JWT auth boundary, roles, activity tracking, release controls).
 - `apps/mobile` Expo (iOS/Android), id `com.katondo.marketplace`. Native screens: home (`app/index.tsx`), listing (`app/listing/[id].tsx`), shop with reviews (`app/shop/[id].tsx`). Shared theme/logo/artwork/stars in `components/kit.tsx`. Browse, search, sell, account and order reviews still open the website until in-app sign-in exists.
 - `packages/contracts` shared TypeScript types. Must build before web/api.
-- `infra/postgres/migrations` 001–017 (latest: 017 staff access). `infra/keycloak` scaffold (not deployed).
+- `infra/postgres/migrations` 001–018 (latest: 018 cart, checkout and orders). `infra/keycloak` scaffold (not deployed).
 
 ## Commands
 - `npm run typecheck`, `npm run build`
@@ -42,7 +42,7 @@ Multi-vendor marketplace (iOS, Android, web). Launch market: **Zambia** (ZMW, en
 - See `DEPLOYMENT.md` for env vars.
 
 ## Safety rules for working on this project
-- Feature gates change only on the owner's say-so, never to make something "work". Currently on: sign-in, messaging, help, email. Still off: seller-application flags, `REVIEWS_ENABLED`.
+- Feature gates change only on the owner's say-so, never to make something "work". Currently on: sign-in, messaging, help, email. Still off: `REVIEWS_ENABLED`, `CHECKOUT_ENABLED`. Seller sign-up flags are on; the owner records the six release approvals in /admin.
 - Legal docs in `docs/legal` (privacy notice, terms of use, seller terms, version 2026-12-01, effective 1 Dec 2026) were written from the owner's answers on 2026-11-27 and are shown at `/privacy`, `/terms`, `/seller-terms`. The owner reports DPC registration and authorisation for storage outside Zambia. Everyone must be 18+ (Zambian law needs parental consent under 18). Signed-in customers must confirm 18+ and accept the current version (`PRIVACY_NOTICE_VERSION`) before using the API. Change a document → raise its version.
 - Don't call payments "escrow" until Zambian counsel / Bank of Zambia confirm.
 - Activity collection is opt-in, retention-limited, and never stores raw IPs.
@@ -66,6 +66,9 @@ Multi-vendor marketplace (iOS, Android, web). Launch market: **Zambia** (ZMW, en
 ## Email notifications
 - Built 2026-11-27 (`apps/api/src/email.ts`): queued outbox, Azure Communication Services, retries, 30-day retention, no open tracking. Off until `EMAIL_ENABLED=true` and the owner has created the Azure resources and put `ACS_CONNECTION_STRING` in Railway. Details in `DEPLOYMENT.md` → Email notifications.
 
+## Cart, checkout and orders
+- Built 2026-11-30 (`apps/api/src/orders.ts`): server-side cart, one order per seller (`KO-YYYY-NNNNN`), collection or seller delivery, buyer pays the seller directly for now, stock reserved on order, 3-day auto-cancel if unconfirmed, emails at each step. Gated by `CHECKOUT_ENABLED`. Details in `DEPLOYMENT.md`.
+
 ## Staff access
 - Built 2026-11-30: top administrators give and remove staff roles in /admin by email (`apps/api/src/staffAccess.ts`); super_administrator stays Entra-only. Optional staff-workspace step-up via Entra authentication context (`AUTH_STAFF_AUTH_CONTEXT`), off until the owner sets up the policy.
 
@@ -73,4 +76,4 @@ Multi-vendor marketplace (iOS, Android, web). Launch market: **Zambia** (ZMW, en
 - Built 2026-11-30 (`apps/api/src/media.ts`): Railway bucket `katondo-media` (Amsterdam), uploads through the API, photos re-encoded to WebP without GPS, `/media/<key>` redirects to signed links. Sellers under review can save drafts with photos; only approved sellers publish. Live streaming is a separate, later piece (compare Amazon IVS and Cloudflare Stream from Lusaka before choosing). Details in `DEPLOYMENT.md`.
 
 ## Still to build (after sign-in)
-Payments + payouts (shortlist: Lenco/BroadPay + a second licensed provider; mobile money and cards), seller identity/business verification, delivery (Lusaka pilot with courier panel), auctions + live bidding, livestream (prototype Amazon IVS behind an adapter), returns/disputes/refunds, SMS notifications, monitoring, backup/restore tests, security review, app-store releases.
+Payments through Katondo + payouts (shortlist: Lenco/BroadPay + a second licensed provider; mobile money and cards), seller identity/business verification, delivery (Lusaka pilot with courier panel), auctions + live bidding, livestream (prototype Amazon IVS behind an adapter), returns/disputes/refunds, SMS notifications, monitoring, backup/restore tests, security review, app-store releases.

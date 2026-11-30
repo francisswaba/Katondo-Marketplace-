@@ -150,7 +150,7 @@ export default function AccountSettingsClient() {
   return (
     <main className="account-shell">
       <header className="admin-topbar"><div><Link className="wordmark" href="/"><BrandMark />katondo</Link><span className="admin-badge">Account</span></div><div className="admin-user"><span>{data.account.displayName || data.account.email || 'Katondo member'}</span><button className="text-button" type="button" onClick={signOut}>Sign out</button><ThemeToggle /></div></header>
-      <section className="account-heading"><p className="eyebrow">Account settings</p><h1>Make Katondo work for you.</h1><p>Security details stay with the approved sign-in provider. Marketplace preferences are stored by Katondo.</p></section>
+      <section className="account-heading"><p className="eyebrow">Account settings</p><h1>Make Katondo work for you.</h1><p>Security details stay with the approved sign-in provider. Marketplace preferences are stored by Katondo.</p><p className="account-links"><a className="button-quiet" href="/orders">Your orders</a><a className="button-quiet" href="/sell/orders">Shop orders and delivery</a></p></section>
       {message && <p className="admin-flash">{message}</p>}
       {data.account.status === 'pending_deletion' && (
         <section className="closing-banner" role="status">

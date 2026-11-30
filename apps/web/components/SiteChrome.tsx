@@ -1,12 +1,14 @@
 import BrandMark from './BrandMark';
 import MessagesBadge from './MessagesBadge';
+import CartBadge from './CartBadge';
 import { getFeatures } from '../lib/catalogue';
 import ThemeToggle from './ThemeToggle';
 
 type NavKey = 'home' | 'browse' | 'sell' | 'messages' | 'account';
 
-function Icon({ name }: { name: NavKey | 'search' }) {
-  const paths: Record<NavKey | 'search', string> = {
+function Icon({ name }: { name: NavKey | 'search' | 'cart' }) {
+  const paths: Record<NavKey | 'search' | 'cart', string> = {
+    cart: 'M3 4h2l2.4 11h10.8L20 8H6.2M9 20a1 1 0 1 0 0-.01M17 20a1 1 0 1 0 0-.01',
     home: 'M4 11 12 4l8 7v9h-5v-6H9v6H4Z',
     browse: 'M4 5h7v7H4ZM13 5h7v7h-7ZM4 14h7v6H4ZM13 14h7v6h-7Z',
     search: 'M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14Zm9 16-4-4',
@@ -37,9 +39,11 @@ export async function SiteHeader({ query = '', live = false }: { query?: string;
       <nav className="header-nav" aria-label="Main">
         <a href="/browse">Browse</a>
         {features.messaging && <a href="/messages" className="messages-link">Messages<MessagesBadge /></a>}
+        {features.checkout && <a href="/cart" className="messages-link">Cart<CartBadge /></a>}
         <a href="/account">Account</a>
         <a className="button-primary" href="/sell/studio">Sell an item</a>
       </nav>
+      {features.checkout && <a href="/cart" className="header-cart" aria-label="Cart"><Icon name="cart" /><CartBadge /></a>}
       <ThemeToggle />
     </header>
   );

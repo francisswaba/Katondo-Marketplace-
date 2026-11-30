@@ -5,6 +5,7 @@ import Stars, { ratingLabel } from '../../../components/Stars';
 import { BottomNav, SiteFooter, SiteHeader } from '../../../components/SiteChrome';
 import { getFeatures, getListing, getShopReviews } from '../../../lib/catalogue';
 import { formatMoney } from '../../../lib/market';
+import AddToCart from '../../../components/AddToCart';
 
 // Serve a cached copy and refresh it in the background at most once a minute.
 export const revalidate = 60;
@@ -74,14 +75,19 @@ export default async function ListingPage({ params }: Props) {
             </dl>
           )}
 
-          <div className="detail-actions">
-            <button className="button-primary" type="button" disabled>Buy now</button>
-            <button className="button-quiet" type="button" disabled>Save</button>
-          </div>
+          {features.checkout
+            ? <AddToCart listingId={listing.id} available={listing.quantity} />
+            : (
+              <div className="detail-actions">
+                <button className="button-primary" type="button" disabled>Buy now</button>
+              </div>
+            )}
           {features.messaging && listing.sellerId && (
             <a className="button-quiet message-seller" href={`/messages?listing=${listing.id}`}>Message {listing.sellerName}</a>
           )}
-          <p className="detail-note">Checkout opens once payments are switched on for {market.countryName}.</p>
+          <p className="detail-note">{features.checkout
+            ? 'You pay the seller directly when you collect or receive the item. Check it first, and don’t pay before you’re sure the seller is real.'
+            : `Buying opens soon in ${market.countryName}.`}</p>
 
           <h2>About this item</h2>
           <p className="detail-description">{listing.description}</p>

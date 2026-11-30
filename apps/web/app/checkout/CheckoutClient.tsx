@@ -1,0 +1,121 @@
+'use client';
+
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { money, type Cart } from '../../lib/orders';
+import { useSignedInUser } from '../../lib/useSignedInUser';
+
+type Choice = { fulfilment: 'collection' | 'seller_delivery'; address: string; note: string };
+
+export default function CheckoutClient() {
+  const { user, checked, api, signIn } = useSignedInUser();
+  const [cart, setCart] = useState<Cart | null>(null);
+  const [choices, setChoices] = useState<Record<string, Choice>>({});
+  const [phone, setPhone] = useState('');
+  const [accepted, setAccepted] = useState(false);
+  const [error, setError] = useState('');
+  const [placing, setPlacing] = useState(false);
+
+  useEffect(() => {
+    if (!user) return;
+    api<Cart>('/api/cart').then((loaded) => {
+      setCart(loaded);
+      setChoices(Object.fromEntries(loaded.sellers.map((seller) => [seller.sellerId, { fulfilment: 'collection', address: '', note: '' }])));
+    }).catch((failure: Error) => setError(failure.message));
+  }, [user, api]);
+
+  const totals = useMemo(() => {
+    if (!cart) return { items: 0, delivery: 0 };
+    let items = 0; let delivery = 0;
+    for (const seller of cart.sellers) {
+      items += seller.items.reduce((sum, item) => sum + item.priceMinor * item.quantity, 0);
+      if (choices[seller.sellerId]?.fulfilment === 'seller_delivery' && seller.delivery) delivery += seller.delivery.feeMinor;
+    }
+    return { items, delivery };
+  }, [cart, choices]);
+
+  if (checked && !user) return <div className="orders-empty"><h1>Checkout</h1><p>Sign in to check out.</p><button className="button-primary" type="button" onClick={() => signIn('/checkout')}>Sign in</button></div>;
+  if (!cart) return <div className="orders-empty"><h1>Checkout</h1><p>{error || 'Loading…'}</p></div>;
+  if (!cart.sellers.length) return <div className="orders-empty"><h1>Nothing to check out</h1><p>Your cart is empty.</p><a className="button-primary" href="/browse">Browse Katondo</a></div>;
+  if (cart.sellers.some((seller) => seller.items.some((item) => item.problem))) {
+    return <div className="orders-empty"><h1>Check your cart first</h1><p>Some items have changed since you added them.</p><a className="button-primary" href="/cart">Back to your cart</a></div>;
+  }
+
+  function choose(sellerId: string, patch: Partial<Choice>) {
+    setChoices((current) => ({ ...current, [sellerId]: { ...current[sellerId], ...patch } }));
+  }
+
+  async function place(event: FormEvent) {
+    event.preventDefault();
+    setPlacing(true); setError('');
+    try {
+      const result = await api<{ orders: Array<{ id: string; reference: string }> }>('/api/checkout', {
+        method: 'POST',
+        body: {
+          paymentMethod: 'direct', acceptDirectPayment: accepted, contactPhone: phone,
+          sellers: cart!.sellers.map((seller) => ({ sellerId: seller.sellerId, fulfilment: choices[seller.sellerId].fulfilment, deliveryAddress: choices[seller.sellerId].address, note: choices[seller.sellerId].note })),
+        },
+      });
+      window.dispatchEvent(new Event('katondo-cart-changed'));
+      window.location.href = `/orders?placed=${result.orders.map((order) => order.reference).join(',')}`;
+    } catch (failure) {
+      setError((failure as Error).message);
+      setPlacing(false);
+    }
+  }
+
+  return (
+    <form className="cart-layout" onSubmit={place}>
+      <div>
+        <h1>Checkout</h1>
+        {cart.sellers.map((seller, index) => {
+          const choice = choices[seller.sellerId];
+          const subtotal = seller.items.reduce((sum, item) => sum + item.priceMinor * item.quantity, 0);
+          return (
+            <section key={seller.sellerId} className="cart-seller" aria-labelledby={`checkout-${seller.sellerId}`}>
+              <h2 id={`checkout-${seller.sellerId}`}>Order {index + 1} of {cart.sellers.length}: {seller.sellerName}</h2>
+              <ul className="checkout-items">{seller.items.map((item) => <li key={item.listingId}><span>{item.quantity} × {item.title}</span><span>{money(item.priceMinor * item.quantity, item.currency)}</span></li>)}</ul>
+              <fieldset className="checkout-choice">
+                <legend>How will you get it?</legend>
+                <label className="choice-card">
+                  <input type="radio" name={`fulfil-${seller.sellerId}`} checked={choice?.fulfilment === 'collection'} onChange={() => choose(seller.sellerId, { fulfilment: 'collection' })} />
+                  <span><strong>Collect from the seller</strong><small>Free. Agree a time and place in Katondo messages; meet somewhere public.</small></span>
+                </label>
+                {seller.delivery && (
+                  <label className="choice-card">
+                    <input type="radio" name={`fulfil-${seller.sellerId}`} checked={choice?.fulfilment === 'seller_delivery'} onChange={() => choose(seller.sellerId, { fulfilment: 'seller_delivery' })} />
+                    <span><strong>The seller delivers, {money(seller.delivery.feeMinor, cart.currency)}</strong><small>To {seller.delivery.area}, usually in {seller.delivery.minDays === seller.delivery.maxDays ? seller.delivery.minDays : `${seller.delivery.minDays}–${seller.delivery.maxDays}`} days.</small></span>
+                  </label>
+                )}
+              </fieldset>
+              {choice?.fulfilment === 'seller_delivery' && (
+                <label className="checkout-field">Delivery address<textarea required minLength={8} maxLength={500} rows={3} value={choice.address} onChange={(event) => choose(seller.sellerId, { address: event.target.value })} placeholder="House number, street, area and a landmark" /></label>
+              )}
+              <label className="checkout-field">Note for {seller.sellerName} <small>(optional)</small><input maxLength={500} value={choice?.note ?? ''} onChange={(event) => choose(seller.sellerId, { note: event.target.value })} placeholder="For example, the best time to reach you" /></label>
+              <p className="checkout-subtotal">Order total: <strong>{money(subtotal + (choice?.fulfilment === 'seller_delivery' && seller.delivery ? seller.delivery.feeMinor : 0), cart.currency)}</strong></p>
+            </section>
+          );
+        })}
+        <section className="cart-seller">
+          <h2>Your phone number</h2>
+          <label className="checkout-field">So sellers can reach you about these orders<input type="tel" required inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="097 123 4567" /></label>
+        </section>
+      </div>
+      <aside className="cart-summary" aria-label="Summary">
+        <dl>
+          <div><dt>Items</dt><dd>{money(totals.items, cart.currency)}</dd></div>
+          <div><dt>Delivery</dt><dd>{totals.delivery ? money(totals.delivery, cart.currency) : 'Free (collection)'}</dd></div>
+          <div className="summary-total"><dt>Total</dt><dd>{money(totals.items + totals.delivery, cart.currency)}</dd></div>
+        </dl>
+        <div className="pay-direct">
+          <strong>You pay each seller directly</strong>
+          <p>Pay in cash or by mobile money when you collect or receive your items, after you’ve checked them. Paying through Katondo is coming later.</p>
+          <p>Katondo isn’t part of payments made directly, can’t refund them, and isn’t responsible if something goes wrong with them, to the extent the law allows. Never pay before you’re sure the seller and the item are real.</p>
+        </div>
+        <label className="policy-check"><input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} required /><span>I understand I’ll pay the seller directly</span></label>
+        {error && <p className="studio-message error" role="alert">{error}</p>}
+        <button className="button-primary" type="submit" disabled={placing || !accepted}>{placing ? 'Placing your order…' : cart.sellers.length > 1 ? `Place ${cart.sellers.length} orders` : 'Place order'}</button>
+        <p className="summary-small">Nothing is charged now. Sellers have 3 days to confirm.</p>
+      </aside>
+    </form>
+  );
+}

@@ -54,6 +54,7 @@ This repository now has a deployment path for the web storefront on Netlify and 
 | `MEDIA_S3_ENDPOINT`, `MEDIA_S3_BUCKET`, `MEDIA_S3_ACCESS_KEY_ID`, `MEDIA_S3_SECRET_ACCESS_KEY`, `MEDIA_S3_REGION` | Photo and video storage. On Railway these are references to the `katondo-media` bucket's credentials (`${{katondo-media.ENDPOINT}}` and so on) |
 | `MEDIA_BASE_URL` | Public address of the API's `/media` route, e.g. `https://katondoapi-production.up.railway.app/media` |
 | `AUTH_STAFF_AUTH_CONTEXT` | Optional. Entra Conditional Access authentication context ID (e.g. `c1`) that the staff workspace requires; leave unset until the policy exists in Entra |
+| `CHECKOUT_ENABLED` | `true` turns on cart, checkout and orders (off by default) |
 | `PUBLIC_WEB_URL` | Website address used in email links, e.g. `https://katondo.netlify.app` |
 | `ACCOUNT_RECOVERY_HOLD_HOURS` | Hours a lost-email recovery waits before staff may approve it (default `72`) |
 | `PRIVACY_REQUEST_RESPONSE_DAYS` | Days to answer a personal-data request (default `30`; confirm the legal deadline with counsel) |
@@ -174,4 +175,14 @@ Files are shown through `GET /media/<key>`, which redirects to a signed link val
 Code: `apps/api/src/staffAccess.ts`, migration `017_staff_access.sql`, web `apps/web/app/admin/StaffAccessPanel.tsx`. A top administrator adds people in /admin → Staff access by email and roles (administrator, seller reviewer, customer support, finance, delivery, platform operations, auditor); the person signs in with that email (verified by Entra) and gets the roles at once; changes and removals apply on their next request. Every change is audited and emailed. **Super administrator is only given in Entra** (katondo-api → Users and groups). Roles from Entra still work; a person's roles are Entra's plus Katondo's. Nobody can change their own access.
 
 Two-step sign-in for the staff workspace: create an authentication context in Entra (Conditional Access → Authentication contexts, e.g. `c1`), a Conditional Access policy for All users targeting that authentication context that requires multifactor authentication, then set `AUTH_STAFF_AUTH_CONTEXT=c1` on Railway. The staff workspace then sends staff back through Entra for the second step; customers and staff browsing the shop are unaffected.
+
+## Cart, checkout and orders
+
+Code: `apps/api/src/orders.ts`, migration `018_cart_checkout_orders.sql`, web `/cart`, `/checkout`, `/orders`, `/orders/[orderId]`, `/sell/orders`, staff `admin/OrdersPanel.tsx`. Switched on by `CHECKOUT_ENABLED=true`.
+
+- Signed-in buyers add items to a cart (server-side, up to 50 lines). Checkout makes **one order per seller** (reference `KO-YYYY-NNNNN`), with the items in `order_items`.
+- Each order is collected from the seller (free) or delivered by the seller if they've set delivery in /sell/orders (one area, fee and delivery time per seller; the fee is added once per order). Katondo-managed delivery isn't built yet.
+- Payment is **direct**: the buyer pays the seller in cash or mobile money on collection or delivery, and confirms they understand this at checkout (matching the terms of use). Paying through Katondo comes with a payment provider; don't describe it as escrow.
+- Stock is taken when an order is placed and put back if it's cancelled. Orders: waiting for the seller → confirmed → ready to collect or on its way → complete; or cancelled with a reason. Buyers can cancel until the seller marks it ready or sends it; sellers until it's complete. Orders not confirmed within 3 days are cancelled automatically (hourly check).
+- Emails go out at every step (not optional). Completed orders open reviews when `REVIEWS_ENABLED` is on. Staff can find orders by reference, buyer email or shop name.
 

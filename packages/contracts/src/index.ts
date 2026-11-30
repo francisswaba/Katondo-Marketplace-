@@ -374,7 +374,7 @@ export type ConversationDetail = ConversationSummary & {
   blockedByMe: boolean;
 };
 
-export type FeatureFlags = { reviews: boolean; messaging: boolean; support: boolean };
+export type FeatureFlags = { reviews: boolean; messaging: boolean; support: boolean; checkout?: boolean };
 
 
 /* ---------- Help and complaints ---------- */
