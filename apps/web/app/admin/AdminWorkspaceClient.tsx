@@ -10,6 +10,7 @@ import ReleaseControlsPanel from './ReleaseControlsPanel';
 import ReviewModerationPanel from './ReviewModerationPanel';
 import ConversationReportsPanel from './ConversationReportsPanel';
 import SupportQueuePanel from './SupportQueuePanel';
+import StaffAccessPanel from './StaffAccessPanel';
 
 type Capabilities = {
   accessWorkspace: boolean;
@@ -109,9 +110,26 @@ type Operations = {
 const apiUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000').replace(/\/$/, '');
 const agentPermissions = ['catalogue:read', 'seller_applications:read', 'seller_applications:triage'];
 
+class ApiError extends Error {
+  constructor(message: string, readonly code?: string, readonly authContext?: string) { super(message); }
+}
+
 async function readError(response: Response) {
-  const payload = await response.json().catch(() => null) as { error?: string } | null;
-  return payload?.error || 'The request could not be completed.';
+  const payload = await response.json().catch(() => null) as { error?: string; code?: string; authContext?: string } | null;
+  return new ApiError(payload?.error || 'The request could not be completed.', payload?.code, payload?.authContext);
+}
+
+/** Sends a staff member back through Entra for the second step the staff workspace needs (once per few minutes at most). */
+async function stepUp(authContext: string) {
+  const key = 'katondo-staff-step-up';
+  const last = Number(sessionStorage.getItem(key) || 0);
+  if (Date.now() - last < 120_000) return false;
+  sessionStorage.setItem(key, String(Date.now()));
+  await getUserManager()?.signinRedirect({
+    state: { returnTo: '/admin' },
+    extraQueryParams: { claims: JSON.stringify({ access_token: { acrs: { essential: true, value: authContext } } }) },
+  });
+  return true;
 }
 
 async function apiRequest<T>(path: string, token: string, init?: RequestInit) {
@@ -123,7 +141,7 @@ async function apiRequest<T>(path: string, token: string, init?: RequestInit) {
       ...init?.headers,
     },
   });
-  if (!response.ok) throw new Error(await readError(response));
+  if (!response.ok) throw await readError(response);
   return response.json() as Promise<T>;
 }
 
@@ -185,7 +203,10 @@ export default function AdminWorkspaceClient() {
         }
         await Promise.all(tasks);
       })
-      .catch((error: Error) => active && setMessage(error.message))
+      .catch(async (error: Error) => {
+        if (error instanceof ApiError && error.code === 'staff_step_up_required' && error.authContext && await stepUp(error.authContext)) return;
+        if (active) setMessage(error.message);
+      })
       .finally(() => active && setLoading(false));
     return () => { active = false; };
   }, [user]);
@@ -362,7 +383,8 @@ export default function AdminWorkspaceClient() {
 
       {session.capabilities.viewReviews && <ReviewModerationPanel token={user.access_token} canModerate={Boolean(session.capabilities.moderateReviews)} />}
 
-      {session.capabilities.viewStaff && <section className="admin-section"><div className="admin-section-title"><div><p className="eyebrow">Access control</p><h2>Staff directory</h2></div><span>Roles come from the identity provider</span></div><div className="agent-list">{staffMembers.map((staffMember) => <article key={staffMember.user_id}><div><strong>{staffMember.display_name}</strong>{staffMember.staff_number && <span className="staff-number">{staffMember.staff_number}</span>}<span className={`status-pill ${staffMember.status === 'active' ? 'active' : 'disabled'}`}>{staffMember.status}</span><p>{[staffMember.job_title, staffMember.department].filter(Boolean).join(', ') || 'No job title yet'}</p><p>{staffMember.email || staffMember.phone || 'Verified work identity'}</p><small>{staffMember.roles.map(friendlyRole).join(', ')}{staffMember.last_sign_in_at ? `. Last sign-in ${new Date(staffMember.last_sign_in_at).toLocaleString('en-ZM')}` : ''}</small></div>{session.capabilities.manageStaff && staffMember.status !== 'departed' && <div className="staff-actions"><button type="button" disabled={saving === `staff-${staffMember.user_id}`} onClick={() => editStaffProfile(staffMember)}>Edit details</button><button type="button" disabled={saving === `staff-${staffMember.user_id}`} onClick={() => changeStaffStatus(staffMember)}>{staffMember.status === 'active' ? 'Suspend' : 'Reactivate'}</button></div>}</article>)}{staffMembers.length === 0 && <div className="admin-empty">Staff members appear after their first successful staff sign-in.</div>}</div></section>}
+      {session.capabilities.viewStaff && <StaffAccessPanel token={user.access_token} canManage={Boolean(session.capabilities.manageStaff)} />}
+      {session.capabilities.viewStaff && <section className="admin-section"><div className="admin-section-title"><div><p className="eyebrow">Access control</p><h2>Staff directory</h2></div><span>Everyone who has opened the staff workspace</span></div><div className="agent-list">{staffMembers.map((staffMember) => <article key={staffMember.user_id}><div><strong>{staffMember.display_name}</strong>{staffMember.staff_number && <span className="staff-number">{staffMember.staff_number}</span>}<span className={`status-pill ${staffMember.status === 'active' ? 'active' : 'disabled'}`}>{staffMember.status}</span><p>{[staffMember.job_title, staffMember.department].filter(Boolean).join(', ') || 'No job title yet'}</p><p>{staffMember.email || staffMember.phone || 'Verified work identity'}</p><small>{staffMember.roles.map(friendlyRole).join(', ')}{staffMember.last_sign_in_at ? `. Last sign-in ${new Date(staffMember.last_sign_in_at).toLocaleString('en-ZM')}` : ''}</small></div>{session.capabilities.manageStaff && staffMember.status !== 'departed' && <div className="staff-actions"><button type="button" disabled={saving === `staff-${staffMember.user_id}`} onClick={() => editStaffProfile(staffMember)}>Edit details</button><button type="button" disabled={saving === `staff-${staffMember.user_id}`} onClick={() => changeStaffStatus(staffMember)}>{staffMember.status === 'active' ? 'Suspend' : 'Reactivate'}</button></div>}</article>)}{staffMembers.length === 0 && <div className="admin-empty">Staff members appear after their first successful staff sign-in.</div>}</div></section>}
 
       {session.capabilities.manageActivity && settings && <section className="admin-section"><div className="admin-section-title"><div><p className="eyebrow">Data governance</p><h2>Activity collection</h2></div><span>Top administrator only</span></div><p className="section-copy">Each category is optional and starts disabled. Katondo never records passwords, access tokens, payment credentials, identity documents, private message contents, or form-field contents in this ledger.</p><form className="settings-form" onSubmit={saveSettings}>{([
         ['collectBuyerActivity', 'Buyer activity', 'Approved account events such as catalogue views, searches, and checkout starts.'],

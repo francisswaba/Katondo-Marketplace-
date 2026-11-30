@@ -53,6 +53,7 @@ This repository now has a deployment path for the web storefront on Netlify and 
 | `EMAIL_TEST_TO` | One-off check: sends one test email to this address when the API starts (at most once a day). Remove afterwards |
 | `MEDIA_S3_ENDPOINT`, `MEDIA_S3_BUCKET`, `MEDIA_S3_ACCESS_KEY_ID`, `MEDIA_S3_SECRET_ACCESS_KEY`, `MEDIA_S3_REGION` | Photo and video storage. On Railway these are references to the `katondo-media` bucket's credentials (`${{katondo-media.ENDPOINT}}` and so on) |
 | `MEDIA_BASE_URL` | Public address of the API's `/media` route, e.g. `https://katondoapi-production.up.railway.app/media` |
+| `AUTH_STAFF_AUTH_CONTEXT` | Optional. Entra Conditional Access authentication context ID (e.g. `c1`) that the staff workspace requires; leave unset until the policy exists in Entra |
 | `PUBLIC_WEB_URL` | Website address used in email links, e.g. `https://katondo.netlify.app` |
 | `ACCOUNT_RECOVERY_HOLD_HOURS` | Hours a lost-email recovery waits before staff may approve it (default `72`) |
 | `PRIVACY_REQUEST_RESPONSE_DAYS` | Days to answer a personal-data request (default `30`; confirm the legal deadline with counsel) |
@@ -167,4 +168,10 @@ Code: `apps/api/src/media.ts`, migration `016_media_uploads.sql`, web `apps/web/
 - Up to 10 photos and 1 video per listing, 200 uploads per seller per day.
 
 Files are shown through `GET /media/<key>`, which redirects to a signed link valid for an hour, so the bucket stays private and viewing costs nothing extra (Railway bucket downloads are free). Uploads not used on a listing within a day are deleted hourly; files removed from a listing are deleted when it's saved; a closed account's files are deleted when it's anonymised. Live streaming is separate and not built yet (see the live-streaming comparison sheet).
+
+## Staff access
+
+Code: `apps/api/src/staffAccess.ts`, migration `017_staff_access.sql`, web `apps/web/app/admin/StaffAccessPanel.tsx`. A top administrator adds people in /admin → Staff access by email and roles (administrator, seller reviewer, customer support, finance, delivery, platform operations, auditor); the person signs in with that email (verified by Entra) and gets the roles at once; changes and removals apply on their next request. Every change is audited and emailed. **Super administrator is only given in Entra** (katondo-api → Users and groups). Roles from Entra still work; a person's roles are Entra's plus Katondo's. Nobody can change their own access.
+
+Two-step sign-in for the staff workspace: create an authentication context in Entra (Conditional Access → Authentication contexts, e.g. `c1`), a Conditional Access policy for All users targeting that authentication context that requires multifactor authentication, then set `AUTH_STAFF_AUTH_CONTEXT=c1` on Railway. The staff workspace then sends staff back through Entra for the second step; customers and staff browsing the shop are unaffected.
 

@@ -26,6 +26,7 @@ export type EmailTemplate =
   | 'new_message'
   | 'account_closing' | 'account_restored'
   | 'seller_application_received' | 'seller_application_approved' | 'seller_application_rejected'
+  | 'staff_access_granted' | 'staff_access_changed' | 'staff_access_removed'
   | 'email_test';
 
 const provider = () => (process.env.EMAIL_PROVIDER || 'acs').toLowerCase();
@@ -78,6 +79,11 @@ export async function queueEmail(database: Database, input: {
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]!));
 const text = (value: unknown) => (value === null || value === undefined ? '' : String(value));
 const firstName = (value: unknown) => text(value).trim().split(/\s+/)[0] || 'there';
+const roleNames: Record<string, string> = {
+  administrator: 'administrator', seller_reviewer: 'seller reviewer', customer_support: 'customer support',
+  finance_operator: 'finance', fulfilment_operator: 'delivery and fulfilment', platform_operator: 'platform operations', auditor: 'auditor (view only)',
+};
+const roleList = (value: unknown) => text(value).split(',').filter(Boolean).map((role) => roleNames[role] ?? role).join(', ');
 const date = (value: unknown) => {
   const parsed = new Date(text(value));
   return Number.isNaN(parsed.getTime()) ? text(value) : parsed.toLocaleString('en-ZM', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Africa/Lusaka' });
@@ -164,6 +170,25 @@ function compose(template: EmailTemplate, params: Params): Rendered {
         { p: `Hi ${name},` },
         { p: `Thanks for applying to sell on Katondo as “${text(params.shopName)}”. We check every application before a shop can go live, and we’ll email you when we’ve decided.` },
         { button: { label: 'Check your application', href: `${webUrl()}/sell` } },
+      ] };
+    case 'staff_access_granted':
+      return { subject: 'You’ve been added to the Katondo team', blocks: [
+        { p: 'Hi,' },
+        { p: `A Katondo administrator has given this email address staff access: ${roleList(params.roles)}.` },
+        { p: 'Sign in to Katondo with this same email address, then open the staff workspace. If you don’t have a Katondo account yet, create one with this address first.' },
+        { button: { label: 'Open the staff workspace', href: `${webUrl()}/admin` } },
+        { p: 'If you weren’t expecting this, ignore this email and tell us by replying.' },
+      ] };
+    case 'staff_access_changed':
+      return { subject: 'Your Katondo staff access has changed', blocks: [
+        { p: 'Hi,' },
+        { p: `Your Katondo staff roles are now: ${roleList(params.roles)}. The change applies the next time you open the staff workspace.` },
+      ] };
+    case 'staff_access_removed':
+      return { subject: 'Your Katondo staff access has ended', blocks: [
+        { p: 'Hi,' },
+        { p: 'Your staff access to Katondo has been removed. You can still use Katondo as a customer with the same account.' },
+        { p: 'If you think this is a mistake, speak to your manager.' },
       ] };
     case 'email_test':
       return { subject: 'Katondo email is working', blocks: [

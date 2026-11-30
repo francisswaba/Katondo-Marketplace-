@@ -10,6 +10,7 @@ import {
 } from './access.js';
 import { recordActivity } from './activity.js';
 import { ensurePlatformUser } from './identity.js';
+import { linkStaffAccess } from './staffAccess.js';
 import { readReleaseReadiness, releaseControlKeys, type ReleaseControlKey } from './release.js';
 import { getMarketConfiguration } from './market.js';
 
@@ -37,6 +38,7 @@ export function createAdministrationRouter(pool: Pool, authenticate: Authenticat
   router.get('/api/admin/session', authenticate, requireAnyRole(staffRoles), async (request: AuthenticatedRequest, response) => {
     try {
       const userId = await ensurePlatformUser(pool, request.user!);
+      await linkStaffAccess(pool, userId, request.user!.emailVerified ? request.user!.email ?? null : null);
       const staffRoleList = request.user!.roles.filter((role) => staffRoles.includes(role));
       await pool.query(`
         INSERT INTO staff_members (user_id, display_name, roles, last_sign_in_at)

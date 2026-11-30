@@ -16,6 +16,7 @@ import { createAdministrationRouter } from './admin.js';
 import { createAccountRouter, purgeClosedAccounts } from './account.js';
 import { queueEmail, startEmailWorker } from './email.js';
 import { createMediaRouter, startMediaCleanup } from './media.js';
+import { createStaffAccessRouter, grantedStaffRoles } from './staffAccess.js';
 import { createListingsRouter, listingColumns, mapListingRow } from './listings.js';
 import { productTypeIds } from '@katondo/contracts';
 import { recordActivity, scheduleActivityRetention } from './activity.js';
@@ -165,15 +166,25 @@ async function authenticate(request: AuthenticatedRequest, response: Response, n
     }
 
     // One look-up for the account's status (closing/closed) and, for customers, a verified seller record.
-    const isStaff = roles.some((role) => staffRoles.includes(role));
+    const tokenEmail = typeof payload.email === 'string'
+      ? payload.email
+      : Array.isArray(payload.emails) && typeof payload.emails[0] === 'string' ? payload.emails[0] : null;
+    const verifiedTokenEmail = tokenEmail && (payload.email_verified === true || emailVerifiedByProvider) ? tokenEmail : null;
     const account = await pool.query(`
-      SELECT u.status, u.deletion_due_at, u.accepted_policy_version, (
+      SELECT u.id, u.status, u.deletion_due_at, u.accepted_policy_version, (
         SELECT s.seller_type FROM sellers s
         WHERE s.user_id = u.id AND s.verification_status = 'verified' LIMIT 1
       ) AS seller_type
       FROM users u WHERE u.identity_subject = $1
     `, [payload.sub]);
-    const accountRow = account.rows[0] as { status: 'active' | 'pending_deletion' | 'deleted'; deletion_due_at: Date | null; accepted_policy_version: string | null; seller_type: string | null } | undefined;
+    const accountRow = account.rows[0] as { id: string; status: 'active' | 'pending_deletion' | 'deleted'; deletion_due_at: Date | null; accepted_policy_version: string | null; seller_type: string | null } | undefined;
+    // Staff roles given inside Katondo are added to the token's roles (super_administrator only comes from Entra).
+    if (accountRow?.status !== 'deleted') {
+      for (const role of await grantedStaffRoles(pool, accountRow?.id ?? null, verifiedTokenEmail)) {
+        if (!roles.includes(role)) roles.push(role);
+      }
+    }
+    const isStaff = roles.some((role) => staffRoles.includes(role));
     if (accountRow?.status === 'deleted') {
       response.status(403).json({ error: 'This Katondo account was closed.', code: 'account_closed' });
       return;
@@ -210,6 +221,16 @@ async function authenticate(request: AuthenticatedRequest, response: Response, n
       : [];
     const mfaShown = authenticationMethods.some((method) => ['mfa', 'otp', 'hwk'].includes(method));
     const mfaLeftToProvider = staffMfaEnforcedByProvider && authenticationMethods.length === 0;
+    // Optional step-up for the staff workspace: an Entra Conditional Access "authentication context"
+    // (AUTH_STAFF_AUTH_CONTEXT, e.g. c1) that requires two-step sign-in. Tokens that passed it carry it in acrs.
+    const staffAuthContext = process.env.AUTH_STAFF_AUTH_CONTEXT;
+    if (actorType === 'staff' && staffAuthContext && request.path.startsWith('/api/admin')) {
+      const acrs = Array.isArray(payload.acrs) ? payload.acrs : typeof payload.acrs === 'string' ? [payload.acrs] : [];
+      if (!acrs.includes(staffAuthContext)) {
+        response.status(401).json({ error: 'Confirm it’s you with a second step to open the staff workspace.', code: 'staff_step_up_required', authContext: staffAuthContext });
+        return;
+      }
+    }
     if (actorType === 'staff' && process.env.AUTH_REQUIRE_MFA_FOR_STAFF === 'true' && !mfaShown && !mfaLeftToProvider) {
       response.status(403).json({ error: 'Staff accounts must complete multi-factor authentication.' });
       return;
@@ -603,6 +624,7 @@ app.get('/api/admin/operations/overview', authenticate, requireAnyRole(['super_a
 app.use(createAdministrationRouter(pool, authenticate));
 app.use(createAccountRouter(pool, authenticate));
 app.use(createMediaRouter(pool, authenticate));
+app.use(createStaffAccessRouter(pool, authenticate));
 app.use(createListingsRouter(pool, authenticate));
 app.use(createReviewsRouter(pool, authenticate));
 app.use(createMessagingRouter(pool, authenticate));
