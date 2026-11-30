@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
-import { productTypes, type CatalogueResponse } from '@katondo/contracts';
+import { productTypes, type CatalogueResponse, type FeatureFlags } from '@katondo/contracts';
 import ListingTile from '../../components/ListingTile';
 import { go } from '../../components/ui';
+import { fetchJson } from '../../components/kit';
 import {
   BrandMark, PulseRing, ThemeSwitch, TypeArt, apiUrl, photoAt, formatPrice, rounded, useTheme, type Theme,
 } from '../../components/kit';
@@ -14,6 +15,8 @@ export default function MarketplaceHome() {
   const [catalogue, setCatalogue] = useState<CatalogueResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
+  const [features, setFeatures] = useState<FeatureFlags | null>(null);
+  useEffect(() => { void fetchJson<FeatureFlags>('/api/features').then(setFeatures); }, []);
   const countryName = catalogue?.market.countryName || process.env.EXPO_PUBLIC_DEPLOYMENT_COUNTRY_NAME || 'Zambia';
   const locale = catalogue?.market.locale || process.env.EXPO_PUBLIC_DEFAULT_LOCALE || 'en-ZM';
   const listings = catalogue?.listings ?? [];
@@ -53,7 +56,11 @@ export default function MarketplaceHome() {
           ))}
         </ScrollView>
 
-        <View style={s.live}><View style={{ width: 9, height: 9, alignItems: 'center', justifyContent: 'center' }}><PulseRing size={9} colour={theme.live} /><View style={s.liveDot} /></View><Text style={s.liveText}>Live auctions are on the way.</Text></View>
+        <Pressable accessibilityRole={features?.live || features?.auctions ? 'link' : undefined} disabled={!features?.live && !features?.auctions} onPress={() => go(features?.live ? '/live' : '/auctions')} style={s.live}>
+          <View style={{ width: 9, height: 9, alignItems: 'center', justifyContent: 'center' }}><PulseRing size={9} colour={theme.live} /><View style={s.liveDot} /></View>
+          <Text style={[s.liveText, { flex: 1 }]}>{features?.live ? 'Live now: watch sellers and bid as it happens.' : features?.auctions ? 'Live auctions: bid before the clock runs out.' : 'Live auctions are on the way.'}</Text>
+          {(features?.live || features?.auctions) && <Text style={{ color: theme.live, fontWeight: '800' }}>›</Text>}
+        </Pressable>
 
         <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}><Text style={s.sectionTitle}>Newest listings</Text><Text style={s.link} onPress={() => go('/browse')}>See all</Text></View>
         {loading && (

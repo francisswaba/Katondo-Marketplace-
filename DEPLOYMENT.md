@@ -204,3 +204,30 @@ Built with Expo (`apps/mobile`); see its README. Before the first build, in Entr
 - Enterprise applications → katondo-app → Users and groups is not needed for customers; staff roles come from the katondo-api app as on the web.
 
 Then `npx eas build -p android --profile preview` makes an installable test APK. Store builds use the `production` profile. The Railway services `@katondo/mobile` and `@katondo/web` are not used.
+
+## Auctions, notifications, payments and live video (migrations 020 and 021)
+
+Everything below is off until its switch is set on the Railway API service. Turn them on one at a time.
+
+| Variable | What it does |
+| --- | --- |
+| `AUCTIONS_ENABLED` | `true` turns on live auctions (no outside company needed) |
+| `PUSH_ENABLED` | `true` sends notifications to phones and browsers. The in-app notification list works either way |
+| `EXPO_ACCESS_TOKEN` | Secret, optional: only if "enhanced push security" is on in the Expo project |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Optional. Without them the server makes its own browser-push key pair once and keeps it in `server_keys` |
+| `PAYMENTS_ENABLED` | `true` lets buyers pay through Katondo by mobile money (needs `PAWAPAY_API_TOKEN`) |
+| `PAWAPAY_API_TOKEN` | Secret, from the pawaPay dashboard. Paste it into Railway yourself |
+| `PAWAPAY_ENV` | `sandbox` (default) or `production` |
+| `PAYMENTS_COMMISSION_PERCENT` | Katondo's commission on the items' price (default 0, at most 30) |
+| `PAYMENT_WINDOW_MINUTES` | How long a buyer has to pay before the order is cancelled (default 120) |
+| `PAYOUTS_ENABLED` | `true` sends sellers their money. Until then payouts wait "on hold" and finance staff can see them |
+| `LIVE_ENABLED` | `true` turns on live video (needs the Mux keys) |
+| `MUX_TOKEN_ID`, `MUX_TOKEN_SECRET` | Secret, from Mux → Settings → Access tokens (Mux Video: read and write) |
+
+**pawaPay setup.** In the pawaPay dashboard set the callback URL for deposits, payouts and refunds to `https://katondoapi-production.up.railway.app/api/payments/pawapay/callback`. The server never trusts a callback: it looks each payment up with pawaPay before acting. It also checks pending payments every 30 seconds, so payments complete even if callbacks fail.
+
+**Money flow.** One payment per checkout. Orders wait as "Waiting for payment" and reach the seller only once paid. Katondo holds the money until the buyer marks the order received (or 5 days after hand-over with no open complaint), then pays the seller less commission. Cancelling a paid order refunds it automatically. A refund after the seller has been paid needs the money recovered from the seller first. Never call this "escrow" in public text.
+
+**Before switching payments or live video on for the public**, the privacy notice and terms must be updated and their versions raised: name pawaPay (payments), Mux (live video), and Expo / Google / Apple (push notifications) as processors, and add terms for holding payments, refunds, commission, payouts and auctions (a winning bid is a promise to buy). Ask your lawyer whether holding buyers' money before paying sellers needs Bank of Zambia approval; keep `PAYOUTS_ENABLED` off until that's settled.
+
+**Phone app.** Push notifications on Android need Firebase Cloud Messaging credentials uploaded to the Expo project (`npx eas credentials`), and `npx eas init` writes the Expo project ID into `app.json`, which the app uses to get push tokens.

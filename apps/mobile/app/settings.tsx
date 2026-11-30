@@ -5,10 +5,11 @@ import Screen from '../components/Screen';
 import { useTheme } from '../components/kit';
 import { Button, Card, Field, H1, H2, Loading, Notice, P, SignInNeeded, Tabs, Toggle } from '../components/ui';
 import { useAuth } from '../lib/auth';
+import { pushState, registerPush } from '../lib/push';
 
 type Preferences = {
   locale: string; theme: 'system' | 'light' | 'dark'; marketingEmails: boolean; marketplaceUpdates: boolean; orderUpdates: boolean; savedSearchAlerts: boolean;
-  sellerActivityAlerts: boolean; staffOperationalAlerts: boolean; messageEmails?: boolean; savedItemEmails?: boolean;
+  sellerActivityAlerts: boolean; staffOperationalAlerts: boolean; messageEmails?: boolean; savedItemEmails?: boolean; pushNotifications?: boolean; auctionEmails?: boolean;
   available: { buyer: boolean; seller: boolean; staff: boolean };
 };
 type Payload = { account: { displayName?: string; email?: string; phone?: string; status?: string; deletionDueAt?: string | null }; preferences: Preferences };
@@ -22,6 +23,8 @@ export default function SettingsScreen() {
   const [saving, setSaving] = useState(false);
   const [closeText, setCloseText] = useState('');
   const [reload, setReload] = useState(0);
+  const [phonePush, setPhonePush] = useState<string | null>(null);
+  useEffect(() => { void pushState().then(setPhonePush); }, []);
 
   useEffect(() => {
     if (!signedIn) return;
@@ -74,7 +77,12 @@ export default function SettingsScreen() {
       <H2>Appearance</H2>
       <Tabs value={prefs.theme} onChange={(value) => update('theme', value)} options={[['system', 'Match phone'], ['light', 'Light'], ['dark', 'Dark']]} />
 
+      <H2>Notifications</H2>
+      <Toggle label="Phone notifications" detail="Alerts for orders, messages, auctions and payments on phones where you’ve allowed them." value={prefs.pushNotifications !== false} onChange={(value) => update('pushNotifications', value)} />
+      {phonePush === 'undetermined' && <Button label="Allow notifications on this phone" kind="quiet" onPress={() => void registerPush(api, true).then(setPhonePush).catch(() => undefined)} style={{ marginTop: 10 }} />}
+      {phonePush === 'denied' && <P muted small style={{ marginTop: 8 }}>Notifications are blocked for Katondo on this phone. Allow them in your phone’s settings.</P>}
       <H2>Emails</H2>
+      <Toggle label="Auction emails" detail="When you’re outbid, and when a shop you follow starts an auction or goes live." value={prefs.auctionEmails !== false} onChange={(value) => update('auctionEmails', value)} />
       <Toggle label="Marketplace updates" detail="Important product and service announcements." value={prefs.marketplaceUpdates} onChange={(value) => update('marketplaceUpdates', value)} />
       <Toggle label="Saved item emails" detail="When something you saved gets cheaper or is back in stock." value={prefs.savedItemEmails !== false} onChange={(value) => update('savedItemEmails', value)} />
       <Toggle label="Message emails" detail="When someone messages you. At most one per conversation every 30 minutes." value={prefs.messageEmails !== false} onChange={(value) => update('messageEmails', value)} />

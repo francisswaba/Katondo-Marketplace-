@@ -79,10 +79,18 @@ export default function OrderScreen() {
           </View>
         )}
 
+      {order.paymentMethod === 'katondo' && (
+        <Notice tone={order.paymentStatus === 'paid' ? 'success' : 'info'}>
+          {order.paymentStatus === 'unpaid' ? `Not paid yet${order.paymentDueAt ? `: pay by ${dateTime(order.paymentDueAt)}` : ''}.`
+            : order.paymentStatus === 'paid' ? (role === 'buyer' ? 'Paid through Katondo. We hold it until you confirm you have the item.' : 'Paid through Katondo. You’re paid once the buyer confirms they have it, or 5 days after you hand it over.')
+              : order.paymentStatus === 'refunded' ? `Refunded ${money(order.refundedMinor ?? order.totalMinor, order.currency)} to the buyer.` : `Partly refunded: ${money(order.refundedMinor ?? 0, order.currency)}.`}
+        </Notice>
+      )}
+      {actions.includes('pay') && order.checkoutId && <Button label={`Pay ${money(order.totalMinor, order.currency)}`} onPress={() => go(`/pay/${order.checkoutId}`)} style={{ marginTop: 12 }} />}
       {flash ? <Notice tone="success">{flash}</Notice> : null}
       {error ? <Notice tone="error">{error}</Notice> : null}
 
-      {actions.filter((action) => action !== 'cancel').map((action) => (
+      {actions.filter((action) => action !== 'cancel' && action !== 'pay').map((action) => (
         <Button key={action} label={action === 'complete' ? completeLabel : actionText[action].label} busy={busy} onPress={() => void act(action)} style={{ marginTop: 12 }} />
       ))}
       {actions.includes('cancel') && !cancelling && <Button label="Cancel order" kind="quiet" disabled={busy} onPress={() => void act('cancel')} style={{ marginTop: 10 }} />}
@@ -106,7 +114,7 @@ export default function OrderScreen() {
         <Row style={{ justifyContent: 'space-between', marginTop: 4 }}><P muted>{fulfilmentLabel(order.fulfilment)}</P><P>{order.deliveryFeeMinor ? money(order.deliveryFeeMinor, order.currency) : 'Free'}</P></Row>
         <Row style={{ justifyContent: 'space-between', marginTop: 8 }}><Text style={{ color: theme.ink, fontWeight: '800', fontSize: 16 }}>Total</Text><Text style={{ color: theme.ink, fontWeight: '800', fontSize: 16 }}>{money(order.totalMinor, order.currency)}</Text></Row>
       </Card>
-      <P muted small style={{ marginTop: 8 }}>{role === 'buyer' ? `Pay ${order.sellerName} directly when you ${order.fulfilment === 'seller_delivery' ? 'receive' : 'collect'} it, after checking it.` : `The buyer pays you directly on ${order.fulfilment === 'seller_delivery' ? 'delivery' : 'collection'}.`}</P>
+      {order.paymentMethod !== 'katondo' && <P muted small style={{ marginTop: 8 }}>{role === 'buyer' ? `Pay ${order.sellerName} directly when you ${order.fulfilment === 'seller_delivery' ? 'receive' : 'collect'} it, after checking it.` : `The buyer pays you directly on ${order.fulfilment === 'seller_delivery' ? 'delivery' : 'collection'}.`}</P>}
 
       <H2>{order.fulfilment === 'seller_delivery' ? 'Delivery' : 'Collection'}</H2>
       {order.deliveryAddress ? <P>{order.deliveryAddress}</P> : null}

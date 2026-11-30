@@ -19,7 +19,7 @@ export class ApiError extends Error {
 }
 
 type ApiInit = { method?: string; body?: unknown; raw?: { data: Blob; type: string } };
-type Counts = { cart: number; unread: number };
+type Counts = { cart: number; unread: number; notifications: number };
 type AuthValue = {
   ready: boolean;
   signedIn: boolean;
@@ -42,7 +42,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
-  const [counts, setCounts] = useState<Counts>({ cart: 0, unread: 0 });
+  const [counts, setCounts] = useState<Counts>({ cart: 0, unread: 0, notifications: 0 });
   const sessionRef = useRef<Session | null>(null);
   const discoveryRef = useRef<AuthSession.DiscoveryDocument | null>(null);
   const refreshing = useRef<Promise<Session | null> | null>(null);
@@ -111,7 +111,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     await remember(null);
-    setCounts({ cart: 0, unread: 0 });
+    setCounts({ cart: 0, unread: 0, notifications: 0 });
   }, [remember]);
 
   const send = useCallback(async (path: string, init: ApiInit | undefined, retry: boolean): Promise<Response> => {
@@ -146,11 +146,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [send]);
 
   const refreshCounts = useCallback(() => {
-    if (!sessionRef.current) { setCounts({ cart: 0, unread: 0 }); return; }
+    if (!sessionRef.current) { setCounts({ cart: 0, unread: 0, notifications: 0 }); return; }
     Promise.all([
       api<{ count: number }>('/api/cart/count').then((value) => value.count).catch(() => 0),
       api<{ unread: number }>('/api/messages/unread').then((value) => value.unread).catch(() => 0),
-    ]).then(([cart, unread]) => setCounts({ cart, unread }));
+      api<{ unread: number }>('/api/notifications/unread').then((value) => value.unread).catch(() => 0),
+    ]).then(([cart, unread, notifications]) => setCounts({ cart, unread, notifications }));
   }, [api]);
 
   useEffect(() => { if (ready) refreshCounts(); }, [ready, session?.accessToken, refreshCounts]);

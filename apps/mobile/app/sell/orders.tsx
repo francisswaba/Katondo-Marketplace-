@@ -3,7 +3,10 @@ import { View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
+import type { FeatureFlags } from '@katondo/contracts';
 import OrderList from '../../components/OrderList';
+import PayoutSettings from '../../components/PayoutSettings';
+import { fetchJson } from '../../components/kit';
 import Screen from '../../components/Screen';
 import { Button, Card, Empty, Field, H1, H2, Loading, Notice, P, Row, SignInNeeded, Stat, Toggle, go } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
@@ -21,6 +24,7 @@ export default function SalesScreen() {
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [payments, setPayments] = useState(false);
 
   const load = useCallback(async () => {
     await Promise.all([
@@ -29,7 +33,7 @@ export default function SalesScreen() {
       api<{ delivery: Delivery }>('/api/seller/delivery').then((payload) => { setDelivery(payload.delivery); setFee(payload.delivery.feeMinor ? String(payload.delivery.feeMinor / 100) : ''); }).catch(() => setDelivery(null)),
     ]);
   }, [api]);
-  useFocusEffect(useCallback(() => { if (signedIn) void load(); }, [signedIn, load]));
+  useFocusEffect(useCallback(() => { if (signedIn) { void load(); void fetchJson<FeatureFlags>('/api/features').then((flags) => setPayments(Boolean(flags?.payments))); } }, [signedIn, load]));
 
   async function shareHistory() {
     setDownloading(true); setMessage(null);
@@ -79,6 +83,7 @@ export default function SalesScreen() {
           <OrderList orders={past} labels={sellerStatusLabels} showBuyer />
         </>
       )}
+      {payments && <PayoutSettings api={api} />}
       {delivery && (
         <Card style={{ marginTop: 28 }}>
           <H2 style={{ marginTop: 0 }}>Delivery</H2>

@@ -6,6 +6,9 @@ import Screen from '../../components/Screen';
 import AddToCart from '../../components/AddToCart';
 import SaveButton from '../../components/SaveButton';
 import { go } from '../../components/ui';
+import Countdown from '../../components/Countdown';
+import type { Auction } from '../../lib/auctions';
+import { money } from '../../lib/orders';
 import { BrandMark, Stars, TypeArt, fetchJson, photoAt, formatPrice, ratingLabel, rounded, useTheme, type Theme } from '../../components/kit';
 
 export default function ListingScreen() {
@@ -15,6 +18,7 @@ export default function ListingScreen() {
   const [data, setData] = useState<ListingResponse | null>(null);
   const [reviews, setReviews] = useState<ShopReviewsResponse | null>(null);
   const [features, setFeatures] = useState<FeatureFlags | null>(null);
+  const [auction, setAuction] = useState<Auction | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'missing'>('loading');
   const [refreshing, setRefreshing] = useState(false);
 
@@ -25,6 +29,7 @@ export default function ListingScreen() {
     ]);
     setFeatures(flags);
     setData(listing);
+    if (flags?.auctions && listing) { const open = await fetchJson<{ auction: Auction | null }>(`/api/listings/${encodeURIComponent(String(id))}/auction`); setAuction(open?.auction && ['live', 'scheduled'].includes(open.auction.status) ? open.auction : null); }
     setState(listing ? 'ready' : 'missing');
     const sellerId = listing?.listing.sellerId;
     setReviews(sellerId ? await fetchJson<ShopReviewsResponse>(`/api/shops/${sellerId}/reviews`) : null);
@@ -79,7 +84,14 @@ export default function ListingScreen() {
         ))}
       </View>
 
-      {features?.checkout
+      {auction ? (
+        <Pressable accessibilityRole="link" onPress={() => go(`/auctions/${auction.id}`)} style={{ marginTop: 18, padding: 16, borderRadius: 20, backgroundColor: theme.livePale, gap: 6 }}>
+          <Text style={{ color: theme.live, fontWeight: '800', fontSize: 13 }}>{auction.status === 'live' ? 'LIVE AUCTION' : 'AUCTION SOON'}</Text>
+          <Text style={{ color: theme.ink, fontSize: 22, fontWeight: '800', fontFamily: rounded }}>{money(auction.currentBidMinor ?? auction.startingBidMinor, auction.currency)} <Text style={{ fontSize: 14, fontWeight: '500', color: theme.muted }}>{auction.currentBidMinor === null ? 'starting bid' : `after ${auction.bidCount} bids`}</Text></Text>
+          <Text style={{ color: theme.muted, fontSize: 13 }}>{auction.status === 'live' ? 'Ends in ' : 'Starts in '}<Countdown endsAt={auction.status === 'live' ? auction.endsAt : auction.startsAt} style={{ fontSize: 13 }} /></Text>
+          <Text style={{ color: theme.brand, fontWeight: '700', fontSize: 15, marginTop: 4 }}>{auction.status === 'live' ? 'Bid now ›' : 'See the auction ›'}</Text>
+        </Pressable>
+      ) : features?.checkout
         ? <AddToCart listingId={listing.id} available={listing.quantity} />
         : <Text style={[s.muted, { marginTop: 14 }]}>Ordering opens soon in {market.countryName}.</Text>}
       {features?.messaging && listing.sellerId && (

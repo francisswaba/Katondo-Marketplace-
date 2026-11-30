@@ -91,3 +91,11 @@ Payments through Katondo + payouts (shortlist: Lenco/BroadPay + a second license
 - Sign-in: `lib/auth.tsx` (expo-auth-session, PKCE, refresh tokens, `com.katondo.marketplace://auth`), tokens in expo-secure-store. Config `EXPO_PUBLIC_AUTH_*` in `eas.json` profiles.
 - Shared UI in `components/ui.tsx`. Same API, same wording as the web; keep them in step when either changes.
 - Browser preview for testing: `expo export --platform web` (react-native-web is a dev dependency); session key `katondo.session` in localStorage on web only.
+
+## Auctions, notifications, payments, live video (2026-11-30, migrations 020 and 021)
+- `apps/api/src/auctions.ts` (AUCTIONS_ENABLED): reserve, bid step, 2-minute anti-snipe extension (max 60), bidders anonymised as "Bidder N", winner gets an order (confirmed, or awaiting_payment when payments are on). Clock job every 5 s. Items in an open auction can't go in the cart.
+- `apps/api/src/notifications.ts`: `queueEmail()` also writes a `notifications` row (title/body/url from the email via `summarizeEmail`). Push worker (PUSH_ENABLED) sends to Expo tokens and web-push subscriptions; web-push endpoints limited to known push hosts.
+- `apps/api/src/payments.ts` (PAYMENTS_ENABLED + PAWAPAY_API_TOKEN): pawaPay v2 deposits/payouts/refunds; callbacks re-verified by lookup; payouts held unless PAYOUTS_ENABLED. Order status `awaiting_payment`, `orders.payment_status`. Sellers can't mark Katondo-paid orders complete.
+- `apps/api/src/live.ts` (LIVE_ENABLED + MUX_*): Mux live streams, status polled every 10 s, followers alerted, recordings 7 days, staff takedown.
+- Web: `/auctions`, `/auctions/[id]`, `/live`, `/live/[id]`, `/sell/live`, `/pay/[checkoutId]`, `/notifications`, `public/sw.js`; staff `AuctionsPanel`, `PaymentsPanel`. App: same screens under `apps/mobile/app/`.
+- Legal documents must be updated (processors: pawaPay, Mux, Expo/Google/Apple push) before these go public.

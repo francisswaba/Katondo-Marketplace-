@@ -1,9 +1,12 @@
 import { useCallback, useState } from 'react';
 import { Alert, Text, View } from 'react-native';
+import type { FeatureFlags } from '@katondo/contracts';
 import { useFocusEffect } from 'expo-router';
 import type { Listing } from '@katondo/contracts';
 import Screen from '../../components/Screen';
-import { photoAt, useTheme } from '../../components/kit';
+import { fetchJson, photoAt, useTheme } from '../../components/kit';
+import Countdown from '../../components/Countdown';
+import type { Auction } from '../../lib/auctions';
 import { Button, Card, Empty, Field, H1, Loading, Notice, P, Pill, Row, SignInNeeded, Tabs, Thumb, go } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { minorFromText, money } from '../../lib/orders';
@@ -20,12 +23,21 @@ export default function SellerListingsScreen() {
   const [busy, setBusy] = useState('');
   const [flash, setFlash] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const [filter, setFilter] = useState<Filter>('all');
+  const [features, setFeatures] = useState<FeatureFlags | null>(null);
+  const [auctions, setAuctions] = useState<Auction[]>([]);
 
   const load = useCallback(() => api<Payload>('/api/seller/listings').then((payload) => {
     setData(payload);
     setEdits(Object.fromEntries(payload.listings.map((item) => [item.id, { price: (item.priceMinor / 100).toFixed(2), quantity: String(item.quantity) }])));
   }).catch((failure: Error) => setFlash({ tone: 'error', text: failure.message })), [api]);
-  useFocusEffect(useCallback(() => { if (signedIn) void load(); }, [signedIn, load]));
+  useFocusEffect(useCallback(() => {
+    if (!signedIn) return;
+    void load();
+    void fetchJson<FeatureFlags>('/api/features').then((flags) => {
+      setFeatures(flags);
+      if (flags?.auctions) api<{ auctions: Auction[] }>('/api/seller/auctions').then((payload) => setAuctions(payload.auctions.filter((item) => item.status === 'live' || item.status === 'scheduled'))).catch(() => undefined);
+    });
+  }, [signedIn, load, api]));
 
   async function update(item: Item, body: Record<string, unknown>, done: string) {
     setBusy(item.id); setFlash(null);
@@ -60,6 +72,18 @@ export default function SellerListingsScreen() {
     <Screen>
       <Row style={{ justifyContent: 'space-between' }}><H1>Your listings</H1><Button label="New" kind="quiet" onPress={() => go('/sell/studio')} style={{ minHeight: 42 }} /></Row>
       <P muted small>Hide an item when you can’t sell it for a while, and show it again later. Set stock to 0 when it’s gone; it’s hidden from browsing until you add more, and people who saved it are told when it’s back.</P>
+      {auctions.length > 0 && (
+        <Card style={{ backgroundColor: theme.livePale, borderColor: theme.livePale }}>
+          <Text style={{ color: theme.ink, fontWeight: '800', fontSize: 15, marginBottom: 6 }}>Your auctions</Text>
+          {auctions.map((auction) => (
+            <Row key={auction.id} style={{ justifyContent: 'space-between', paddingVertical: 6 }}>
+              <Text style={{ color: theme.ink, flex: 1, fontWeight: '600' }} onPress={() => go(`/auctions/${auction.id}`)} numberOfLines={1}>{auction.listing.title}</Text>
+              <Text style={{ color: theme.muted, fontSize: 13 }}>{money(auction.currentBidMinor ?? auction.startingBidMinor, auction.currency)} · </Text>
+              <Countdown endsAt={auction.status === 'live' ? auction.endsAt : auction.startsAt} style={{ fontSize: 13 }} />
+            </Row>
+          ))}
+        </Card>
+      )}
       <Tabs value={filter} onChange={setFilter} options={[['all', 'All'], ['showing', 'Showing'], ['hidden', 'Hidden'], ['sold_out', 'Sold out'], ['draft', 'Drafts']]} />
       {flash && <Notice tone={flash.tone}>{flash.text}</Notice>}
       {!data.listings.length && <Empty title="Nothing listed yet" action={{ label: 'List something', onPress: () => go('/sell/studio') }} />}
@@ -85,6 +109,7 @@ export default function SellerListingsScreen() {
             <Row style={{ marginTop: 6, gap: 16 }}>
               {item.status === 'published' && <Button label="Hide" kind="text" disabled={busy === item.id} onPress={() => void update(item, { status: 'paused' }, `“${item.title}” is hidden. Buyers can’t see or order it.`)} />}
               {(item.status === 'paused' || item.status === 'draft') && <Button label={item.status === 'draft' ? 'Publish' : 'Show'} kind="text" disabled={busy === item.id || !verified} onPress={() => void update(item, { status: 'published' }, `“${item.title}” is showing again.`)} />}
+              {features?.auctions && verified && item.status === 'published' && item.quantity > 0 && !auctions.some((auction) => auction.listing.id === item.id) && <Button label="Auction" kind="text" onPress={() => go(`/sell/auction?listing=${item.id}`)} />}
               <Button label="Remove" kind="dangerText" disabled={busy === item.id} onPress={() => remove(item)} />
             </Row>
           </Card>

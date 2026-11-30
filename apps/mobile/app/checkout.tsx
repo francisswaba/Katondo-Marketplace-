@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { router } from 'expo-router';
+import type { FeatureFlags } from '@katondo/contracts';
 import Screen from '../components/Screen';
-import { useTheme } from '../components/kit';
+import { fetchJson, useTheme } from '../components/kit';
 import { Button, Card, Check, Choice, Empty, Field, H1, H2, Loading, Notice, P, Row, SignInNeeded, go } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import { money, type Cart } from '../lib/orders';
@@ -18,6 +19,9 @@ export default function CheckoutScreen() {
   const [accepted, setAccepted] = useState(false);
   const [error, setError] = useState('');
   const [placing, setPlacing] = useState(false);
+  const [payments, setPayments] = useState(false);
+  const [method, setMethod] = useState<'katondo' | 'direct'>('direct');
+  useEffect(() => { void fetchJson<FeatureFlags>('/api/features').then((flags) => { if (flags?.payments) { setPayments(true); setMethod('katondo'); } }); }, []);
 
   useEffect(() => {
     if (!signedIn) return;
@@ -48,15 +52,15 @@ export default function CheckoutScreen() {
   async function place() {
     setPlacing(true); setError('');
     try {
-      const result = await api<{ orders: Array<{ id: string; reference: string }> }>('/api/checkout', {
+      const result = await api<{ orders: Array<{ id: string; reference: string }>; checkoutId: string | null; paymentRequired?: boolean }>('/api/checkout', {
         method: 'POST',
         body: {
-          paymentMethod: 'direct', acceptDirectPayment: accepted, contactPhone: phone,
+          paymentMethod: method, acceptDirectPayment: method === 'direct' ? accepted : undefined, contactPhone: phone,
           sellers: cart!.sellers.map((seller) => ({ sellerId: seller.sellerId, fulfilment: picks[seller.sellerId].fulfilment, deliveryAddress: picks[seller.sellerId].address, note: picks[seller.sellerId].note })),
         },
       });
       refreshCounts();
-      router.replace(`/orders?placed=${result.orders.map((order) => order.reference).join(',')}`);
+      router.replace(result.paymentRequired && result.checkoutId ? `/pay/${result.checkoutId}` : `/orders?placed=${result.orders.map((order) => order.reference).join(',')}`);
     } catch (failure) { setError((failure as Error).message); setPlacing(false); }
   }
 
@@ -94,15 +98,24 @@ export default function CheckoutScreen() {
         <Row style={{ justifyContent: 'space-between', marginTop: 4 }}><P muted>Delivery</P><P>{totals.delivery ? money(totals.delivery, cart.currency) : 'Free (collection)'}</P></Row>
         <Row style={{ justifyContent: 'space-between', marginTop: 8 }}><Text style={{ color: theme.ink, fontSize: 17, fontWeight: '800' }}>Total</Text><Text style={{ color: theme.ink, fontSize: 17, fontWeight: '800' }}>{money(totals.items + totals.delivery, cart.currency)}</Text></Row>
       </Card>
+      {payments && (
+        <>
+          <Text style={{ color: theme.ink, fontSize: 15, fontWeight: '700', marginTop: 20 }}>How will you pay?</Text>
+          <Choice selected={method === 'katondo'} onPress={() => setMethod('katondo')} title="Pay now by mobile money" detail="MTN, Airtel or Zamtel. Katondo holds your money and only pays the seller once you’ve confirmed you have the item. Cancelled orders are refunded." />
+          <Choice selected={method === 'direct'} onPress={() => setMethod('direct')} title="Pay the seller directly" detail="Cash or mobile money when you collect or receive it." />
+        </>
+      )}
+      {method === 'direct' && <>
       <Notice>
         <Text style={{ color: theme.ink, fontWeight: '700', fontSize: 15 }}>You pay each seller directly</Text>
         <P small style={{ marginTop: 6 }}>Pay in cash or by mobile money when you collect or receive your items, after you’ve checked them. Paying through Katondo is coming later.</P>
         <P small muted style={{ marginTop: 6 }}>Katondo isn’t part of payments made directly, can’t refund them, and isn’t responsible if something goes wrong with them, to the extent the law allows. Never pay before you’re sure the seller and the item are real.</P>
       </Notice>
       <View style={{ marginTop: 8 }}><Check checked={accepted} onChange={setAccepted}>I understand I’ll pay the seller directly</Check></View>
+      </>}
       {error ? <Notice tone="error">{error}</Notice> : null}
-      <Button label={placing ? 'Placing your order…' : cart.sellers.length > 1 ? `Place ${cart.sellers.length} orders` : 'Place order'} busy={placing} disabled={!accepted || !phone.trim()} onPress={() => void place()} style={{ marginTop: 14 }} />
-      <P muted small style={{ marginTop: 10, textAlign: 'center' }}>Nothing is charged now. Sellers have 3 days to confirm.</P>
+      <Button label={placing ? 'Placing your order…' : method === 'katondo' ? `Continue to pay ${money(totals.items + totals.delivery, cart.currency)}` : cart.sellers.length > 1 ? `Place ${cart.sellers.length} orders` : 'Place order'} busy={placing} disabled={(method === 'direct' && !accepted) || !phone.trim()} onPress={() => void place()} style={{ marginTop: 14 }} />
+      <P muted small style={{ marginTop: 10, textAlign: 'center' }}>{method === 'katondo' ? 'Next, you approve the payment on your phone with your mobile money PIN.' : 'Nothing is charged now. Sellers have 3 days to confirm.'}</P>
     </Screen>
   );
 }

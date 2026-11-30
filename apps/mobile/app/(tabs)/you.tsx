@@ -1,8 +1,9 @@
 import { useCallback, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
+import type { FeatureFlags } from '@katondo/contracts';
 import Screen from '../../components/Screen';
-import { useTheme } from '../../components/kit';
+import { fetchJson, useTheme } from '../../components/kit';
 import { Button, H1, H2, LinkRow, Notice, P, go, openWeb } from '../../components/ui';
 import { signInAvailable, useAuth } from '../../lib/auth';
 
@@ -13,8 +14,10 @@ export default function YouScreen() {
   const { signedIn, ready, signIn, signOut, api, name, email, counts, error } = useAuth();
   const [account, setAccount] = useState<Account['account'] | null>(null);
   const [seller, setSeller] = useState<{ status: string } | null | undefined>(undefined);
+  const [features, setFeatures] = useState<FeatureFlags | null>(null);
 
   useFocusEffect(useCallback(() => {
+    void fetchJson<FeatureFlags>('/api/features').then(setFeatures);
     if (!signedIn) { setAccount(null); setSeller(undefined); return; }
     api<Account>('/api/account/settings').then((payload) => setAccount(payload.account)).catch(() => undefined);
     api<{ application: { verification_status?: string; verificationStatus?: string } | null }>('/api/seller/onboarding')
@@ -49,13 +52,17 @@ export default function YouScreen() {
 
       <H2>Buying</H2>
       <LinkRow label="Browse everything" onPress={() => go('/browse')} />
+      {features?.live && <LinkRow label="Live now" detail="Sellers showing items on camera" onPress={() => go('/live')} />}
+      {features?.auctions && <LinkRow label="Auctions" detail="Bid before the clock runs out" onPress={() => go('/auctions')} />}
+      {signedIn && <LinkRow label="Notifications" badge={counts.notifications} onPress={() => go('/notifications')} />}
       {signedIn && <LinkRow label="Your orders" detail="Orders in progress and purchase history" onPress={() => go('/orders')} />}
       {signedIn && <LinkRow label="Messages" badge={counts.unread} onPress={() => go('/messages')} />}
 
       <H2>Selling</H2>
       <LinkRow label={seller?.status === 'verified' ? 'Sell something' : 'Start selling'} detail={sellerText} onPress={() => go(seller?.status === 'verified' || seller?.status === 'pending' || seller?.status === 'in_review' ? '/sell/studio' : '/sell')} />
       {signedIn && seller && <LinkRow label="Your listings" detail="Price, stock, hide or show" onPress={() => go('/sell/listings')} />}
-      {signedIn && seller && <LinkRow label="Sales and delivery" detail="Orders to handle, sales history" onPress={() => go('/sell/orders')} />}
+      {signedIn && seller && <LinkRow label="Sales and delivery" detail={features?.payments ? 'Orders to handle, sales history, getting paid' : 'Orders to handle, sales history'} onPress={() => go('/sell/orders')} />}
+      {signedIn && features?.live && seller?.status === 'verified' && <LinkRow label="Go live" detail="Show your items on camera" onPress={() => go('/sell/live')} />}
       {signedIn && seller !== undefined && <LinkRow label="Seller application" onPress={() => go('/sell')} />}
 
       <H2>Help and account</H2>

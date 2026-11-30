@@ -8,9 +8,11 @@ export type OrderSummary = {
   id: string; reference: string; status: string; title: string; quantity: number; totalMinor: number; itemsTotalMinor: number; deliveryFeeMinor: number;
   currency: string; fulfilment: 'collection' | 'seller_delivery' | 'platform_delivery'; paymentMethod: string; sellerId: string; sellerName: string; buyerName: string | null;
   createdAt: string; completedAt: string | null; cancelledAt: string | null; buyerEmail?: string;
+  paymentStatus?: 'not_applicable' | 'unpaid' | 'paid' | 'refunded' | 'partly_refunded'; paymentDueAt?: string | null; checkoutId?: string | null; refundedMinor?: number;
 };
 
 export const statusLabels: Record<string, string> = {
+  awaiting_payment: 'Waiting for your payment',
   pending: 'Waiting for the seller',
   confirmed: 'Confirmed',
   ready_for_collection: 'Ready to collect',
@@ -23,7 +25,7 @@ export const statusLabels: Record<string, string> = {
 
 export const sellerStatusLabels: Record<string, string> = { ...statusLabels, pending: 'New: confirm it' };
 
-export const openStatuses = ['pending', 'confirmed', 'ready_for_collection', 'dispatched', 'paid'];
+export const openStatuses = ['awaiting_payment', 'pending', 'confirmed', 'ready_for_collection', 'dispatched', 'paid'];
 
 export function money(minor: number, currency = 'ZMW') {
   return new Intl.NumberFormat('en-ZM', { style: 'currency', currency }).format(minor / 100);

@@ -23,7 +23,8 @@
         "backgroundColor": "#0d7a55"
       },
       "permissions": [
-        "android.permission.CAMERA"
+        "android.permission.CAMERA",
+        "android.permission.POST_NOTIFICATIONS"
       ],
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO"
@@ -40,7 +41,14 @@
           "cameraPermission": "Katondo uses the camera so you can photograph items you sell.",
           "microphonePermission": false
         }
-      ]
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#0d7a55"
+        }
+      ],
+      "expo-video"
     ],
     "experiments": {
       "typedRoutes": true

@@ -2,6 +2,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import PolicyGate from '../components/PolicyGate';
+import PushSetup from '../components/PushSetup';
 import { AuthProvider } from '../lib/auth';
 
 export default function RootLayout() {
@@ -11,6 +12,7 @@ export default function RootLayout() {
         <StatusBar style="auto" />
         <Stack screenOptions={{ headerShown: false }} />
         <PolicyGate />
+        <PushSetup />
       </AuthProvider>
     </SafeAreaProvider>
   );
