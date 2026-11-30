@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { productTypes, type CatalogueResponse } from '@katondo/contracts';
-import ListingTile from '../components/ListingTile';
+import ListingTile from '../../components/ListingTile';
+import { go } from '../../components/ui';
 import {
-  BrandMark, PulseRing, ThemeSwitch, TypeArt, apiUrl, photoAt, formatPrice, rounded, useTheme, webUrl, type Theme,
-} from '../components/kit';
+  BrandMark, PulseRing, ThemeSwitch, TypeArt, apiUrl, photoAt, formatPrice, rounded, useTheme, type Theme,
+} from '../../components/kit';
 
 export default function MarketplaceHome() {
   const { theme, isDark } = useTheme();
@@ -40,12 +41,12 @@ export default function MarketplaceHome() {
         <Text style={s.heading}>Buy and sell anything in {countryName}.</Text>
         <View style={s.search}>
           <TextInput value={query} onChangeText={setQuery} placeholder="What are you looking for?" placeholderTextColor={theme.muted} style={s.searchInput}
-            returnKeyType="search" onSubmitEditing={() => Linking.openURL(`${webUrl}/browse?q=${encodeURIComponent(query)}`)} />
+            returnKeyType="search" onSubmitEditing={() => go(`/browse?q=${encodeURIComponent(query)}`)} />
         </View>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 16 }}>
           {productTypes.map((type) => (
-            <Pressable key={type.id} accessibilityRole="link" style={s.typeChip} onPress={() => Linking.openURL(`${webUrl}/browse?type=${type.id}`)}>
+            <Pressable key={type.id} accessibilityRole="link" style={s.typeChip} onPress={() => go(`/browse?type=${type.id}`)}>
               <View style={{ width: 26, height: 26, borderRadius: 13, overflow: 'hidden' }}><TypeArt type={type.id} height={26} radius={13} /></View>
               <Text style={s.typeChipText}>{type.label}</Text>
             </Pressable>
@@ -54,7 +55,7 @@ export default function MarketplaceHome() {
 
         <View style={s.live}><View style={{ width: 9, height: 9, alignItems: 'center', justifyContent: 'center' }}><PulseRing size={9} colour={theme.live} /><View style={s.liveDot} /></View><Text style={s.liveText}>Live auctions are on the way.</Text></View>
 
-        <Text style={s.sectionTitle}>Newest listings</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}><Text style={s.sectionTitle}>Newest listings</Text><Text style={s.link} onPress={() => go('/browse')}>See all</Text></View>
         {loading && (
           <View accessibilityRole="progressbar" accessibilityLabel="Loading listings" style={{ alignItems: 'center', marginVertical: 28 }}>
             <BrandMark size={56} colour={theme.brand} live />
@@ -80,16 +81,12 @@ export default function MarketplaceHome() {
           </View>
         )}
 
-        <Pressable accessibilityRole="link" style={s.sellBand} onPress={() => Linking.openURL(`${webUrl}/sell/studio`)}>
+        <Pressable accessibilityRole="link" style={s.sellBand} onPress={() => go('/sell/studio')}>
           <Text style={s.sellTitle}>Your item, shown your way.</Text>
           <Text style={s.sellText}>Pick what you’re selling and how buyers see it.</Text>
           <Text style={s.sellButton}>Open the listing studio</Text>
         </Pressable>
 
-        <View style={s.footerLinks}>
-          <Text style={s.link} onPress={() => Linking.openURL(`${webUrl}/account`)}>Account settings</Text>
-          <Text style={s.link} onPress={() => Linking.openURL(`${webUrl}/admin`)}>Katondo team</Text>
-        </View>
       </ScrollView>
     </View>
   );

@@ -194,3 +194,13 @@ Code: `apps/api/src/orders.ts`, migration `018_cart_checkout_orders.sql`, web `/
 - Sellers manage listings at `/sell/listings`: price, stock, hide/show, remove. Stock 0 hides an item from browsing.
 - Buyers' purchase history is on `/orders`; sellers' sales summary, history and CSV download are on `/sell/orders`.
 - Not built yet: emails to followers when a followed shop lists something new; favouriting buyers.
+
+## Phone app
+
+Built with Expo (`apps/mobile`); see its README. Before the first build, in Entra (katondo tenant → App registrations → katondo-app):
+
+- Authentication: a "Mobile and desktop applications" platform with the redirect URI `com.katondo.marketplace://auth`, and "Allow public client flows" on.
+- API permissions: `katondo-api` → `access_as_user` (delegated), with admin consent granted.
+- Enterprise applications → katondo-app → Users and groups is not needed for customers; staff roles come from the katondo-api app as on the web.
+
+Then `npx eas build -p android --profile preview` makes an installable test APK. Store builds use the `production` profile. The Railway services `@katondo/mobile` and `@katondo/web` are not used.

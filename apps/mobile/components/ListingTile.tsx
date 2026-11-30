@@ -4,8 +4,8 @@ import type { Listing } from '@katondo/contracts';
 import { TypeArt, facts, formatPrice, photoAt, rounded, type Theme } from './kit';
 
 /** One listing, drawn in the display style its seller chose. Opens the listing screen. */
-export default function ListingTile({ listing, locale, theme }: { listing: Listing; locale: string; theme: Theme }) {
-  const s = tileStyles(theme);
+export default function ListingTile({ listing, locale, theme, full }: { listing: Listing; locale: string; theme: Theme; full?: boolean }) {
+  const s = tileStyles(theme, full);
   const price = formatPrice(listing.priceMinor, listing.currency, locale);
   const open = () => router.push(`/listing/${listing.id}`);
 
@@ -63,9 +63,9 @@ export default function ListingTile({ listing, locale, theme }: { listing: Listi
   );
 }
 
-const tileStyles = (t: Theme) => StyleSheet.create({
+const tileStyles = (t: Theme, full?: boolean) => StyleSheet.create({
   wide: { width: '100%' },
-  half: { width: '48%' },
+  half: { width: full ? '100%' : '48%' },
   panel: { padding: 12, borderRadius: 24, backgroundColor: t.surface, borderWidth: 1, borderColor: t.line },
   spotlight: { padding: 8, borderRadius: 26, backgroundColor: '#062a1e' },
   kicker: { color: '#8fd3b4', fontSize: 13, fontWeight: '600' },

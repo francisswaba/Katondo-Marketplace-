@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { FeatureFlags, ShopReviewsResponse, StorefrontResponse } from '@katondo/contracts';
 import ListingTile from '../../components/ListingTile';
 import Screen from '../../components/Screen';
+import SaveButton from '../../components/SaveButton';
+import { go } from '../../components/ui';
 import ShopReviews from '../../components/ShopReviews';
-import { BrandMark, Stars, TypeArt, fetchJson, photoAt, formatPrice, ratingLabel, rounded, useTheme, webUrl, type Theme } from '../../components/kit';
+import { BrandMark, Stars, TypeArt, fetchJson, photoAt, formatPrice, ratingLabel, rounded, useTheme, type Theme } from '../../components/kit';
 
 export default function ShopScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -70,6 +72,7 @@ export default function ShopScreen() {
         </View>
       </View>
       {storefront.verificationStatus === 'verified' && <Text style={s.verified}>Verified seller</Text>}
+      <View style={{ marginTop: 14 }}><SaveButton kind="shop" id={storefront.id} name={storefront.displayName} /></View>
 
       {!listings.length && <Text style={[s.muted, { marginTop: 24 }]}>This shop hasn’t listed anything yet.</Text>}
 
@@ -116,7 +119,7 @@ export default function ShopScreen() {
 
       {features?.support && (
         <Pressable accessibilityRole="link" hitSlop={8} style={{ alignSelf: 'flex-start', marginTop: 24 }}
-          onPress={() => Linking.openURL(`${webUrl}/help/new?category=report_shop&subject=${storefront.id}&label=${encodeURIComponent(storefront.displayName)}`)}>
+          onPress={() => go(`/help/new?category=report_shop&subject=${storefront.id}&label=${encodeURIComponent(storefront.displayName)}`)}>
           <Text style={{ color: theme.muted, fontSize: 13, textDecorationLine: 'underline' }}>Report this shop</Text>
         </Pressable>
       )}

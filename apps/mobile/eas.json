@@ -1,0 +1,40 @@
+{
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "preview": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://katondoapi-production.up.railway.app",
+        "EXPO_PUBLIC_WEB_URL": "https://katondo.netlify.app",
+        "EXPO_PUBLIC_AUTH_ENABLED": "true",
+        "EXPO_PUBLIC_AUTH_AUTHORITY": "https://c43c8626-8450-43f8-9448-f6480da89b89.ciamlogin.com/c43c8626-8450-43f8-9448-f6480da89b89/v2.0",
+        "EXPO_PUBLIC_AUTH_CLIENT_ID": "04b0ef17-8aea-4cd5-b300-51f103d8409f",
+        "EXPO_PUBLIC_AUTH_SCOPE": "openid profile email offline_access api://1d5c628b-8e5b-41a0-b586-1ab76ebda581/access_as_user",
+        "EXPO_PUBLIC_DEPLOYMENT_COUNTRY_NAME": "Zambia",
+        "EXPO_PUBLIC_DEFAULT_LOCALE": "en-ZM"
+      }
+    },
+    "production": {
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://katondoapi-production.up.railway.app",
+        "EXPO_PUBLIC_WEB_URL": "https://katondo.netlify.app",
+        "EXPO_PUBLIC_AUTH_ENABLED": "true",
+        "EXPO_PUBLIC_AUTH_AUTHORITY": "https://c43c8626-8450-43f8-9448-f6480da89b89.ciamlogin.com/c43c8626-8450-43f8-9448-f6480da89b89/v2.0",
+        "EXPO_PUBLIC_AUTH_CLIENT_ID": "04b0ef17-8aea-4cd5-b300-51f103d8409f",
+        "EXPO_PUBLIC_AUTH_SCOPE": "openid profile email offline_access api://1d5c628b-8e5b-41a0-b586-1ab76ebda581/access_as_user",
+        "EXPO_PUBLIC_DEPLOYMENT_COUNTRY_NAME": "Zambia",
+        "EXPO_PUBLIC_DEFAULT_LOCALE": "en-ZM"
+      }
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}

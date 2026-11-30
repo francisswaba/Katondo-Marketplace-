@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { getProductType, type FeatureFlags, type ListingResponse, type ShopReviewsResponse } from '@katondo/contracts';
 import Screen from '../../components/Screen';
-import { BrandMark, Stars, TypeArt, fetchJson, photoAt, formatPrice, ratingLabel, rounded, useTheme, webUrl, type Theme } from '../../components/kit';
+import AddToCart from '../../components/AddToCart';
+import SaveButton from '../../components/SaveButton';
+import { go } from '../../components/ui';
+import { BrandMark, Stars, TypeArt, fetchJson, photoAt, formatPrice, ratingLabel, rounded, useTheme, type Theme } from '../../components/kit';
 
 export default function ListingScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -76,18 +79,16 @@ export default function ListingScreen() {
         ))}
       </View>
 
-      <View style={s.actions}>
-        <View style={[s.buy, { opacity: 0.5 }]} accessibilityRole="button" accessibilityState={{ disabled: true }}>
-          <Text style={s.buyText}>Buy now</Text>
-        </View>
-      </View>
+      {features?.checkout
+        ? <AddToCart listingId={listing.id} available={listing.quantity} />
+        : <Text style={[s.muted, { marginTop: 14 }]}>Ordering opens soon in {market.countryName}.</Text>}
       {features?.messaging && listing.sellerId && (
-        // Messaging opens on the website until the app has its own sign-in.
-        <Pressable accessibilityRole="link" onPress={() => Linking.openURL(`${webUrl}/messages?listing=${listing.id}`)} style={s.message}>
+        <Pressable accessibilityRole="link" onPress={() => go(`/messages/new?listing=${listing.id}`)} style={s.message}>
           <Text style={s.messageText}>Message {listing.sellerName}</Text>
         </Pressable>
       )}
-      <Text style={[s.muted, { marginTop: 8 }]}>Checkout opens once payments are switched on for {market.countryName}.</Text>
+      <View style={{ marginTop: 12 }}><SaveButton kind="listing" id={listing.id} name={listing.title} /></View>
+      {features?.checkout && <Text style={[s.muted, { marginTop: 10 }]}>You pay the seller directly when you collect or receive it.</Text>}
 
       <Text style={s.subheading} accessibilityRole="header">About this item</Text>
       <Text style={s.body}>{listing.description}</Text>
@@ -114,7 +115,7 @@ export default function ListingScreen() {
       </Pressable>
       {features?.support && (
         <Pressable accessibilityRole="link" hitSlop={8} style={{ alignSelf: 'flex-start', marginTop: 16 }}
-          onPress={() => Linking.openURL(`${webUrl}/help/new?category=report_listing&subject=${listing.id}&label=${encodeURIComponent(listing.title)}`)}>
+          onPress={() => go(`/help/new?category=report_listing&subject=${listing.id}&label=${encodeURIComponent(listing.title)}`)}>
           <Text style={s.report}>Report this listing</Text>
         </Pressable>
       )}

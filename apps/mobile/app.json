@@ -2,23 +2,45 @@
   "expo": {
     "name": "Katondo",
     "slug": "katondo",
-    "scheme": "katondo",
+    "scheme": [
+      "katondo",
+      "com.katondo.marketplace"
+    ],
     "version": "0.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.katondo.marketplace"
+      "bundleIdentifier": "com.katondo.marketplace",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.katondo.marketplace",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0d7a55"
-      }
+      },
+      "permissions": [
+        "android.permission.CAMERA"
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "plugins": [
-      "expo-router"
+      "expo-router",
+      "expo-secure-store",
+      "expo-web-browser",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Katondo uses your photos so you can add them to listings you sell.",
+          "cameraPermission": "Katondo uses the camera so you can photograph items you sell.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

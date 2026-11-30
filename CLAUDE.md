@@ -58,7 +58,7 @@ Multi-vendor marketplace (iOS, Android, web). Launch market: **Zambia** (ZMW, en
 - Option B (cheapest/easiest): Microsoft Entra External ID (free < 50k MAU; ~US$35/month extra for a branded login domain). Stores data in EMEA, so needs cross-border approval before real users.
 - Owner's last direction: build global-first, keep Zambia features; was setting up Entra. Blocked on creating an Azure subscription (owner must do payment/verification).
 - Entra tenant `c43c8626-…` set up by the owner (2026-11-27): app registrations katondo-api/web/app, 12 app roles, `signup_signin` flow, Google (and Facebook in dev mode). Values and variables are in `DEPLOYMENT.md` → "Sign-in with Microsoft Entra External ID".
-- Code done for Entra: scope check, default buyer role, seller role from database, email verified by provider, staff MFA via Conditional Access, Entra password wording, `NEXT_PUBLIC_AUTH_ENABLED` web switch, safe return paths. Still to do: in-app sign-in for the phone app (katondo-app registration exists), service-agent client-credential test, owner to add `email` optional claim on katondo-api.
+- Code done for Entra: scope check, default buyer role, seller role from database, email verified by provider, staff MFA via Conditional Access, Entra password wording, `NEXT_PUBLIC_AUTH_ENABLED` web switch, safe return paths. Phone app sign-in built 2026-11-30 (katondo-app registration, see below). Still to do: service-agent client-credential test, owner to add `email` optional claim on katondo-api.
 
 ## Account lifecycle (decided by the owner 2026-11-27)
 - Closing an account: hidden at once, restorable for 30 days, then anonymised; legal records kept. Lost email: `/help/recover`, 72-hour hold, identity check by one staff member and approval by a different one. Staff numbers (random with a check character, e.g. `S-7QM4-R9K`; migration 013) shown on replies and checkable at `/help/check-staff`. Details in `DEPLOYMENT.md`.
@@ -85,3 +85,9 @@ Payments through Katondo + payouts (shortlist: Lenco/BroadPay + a second license
 - `/sell/listings`: sellers edit price and stock, Hide (paused) / Show, Remove. Showing needs a verified seller.
 - History: buyers see Purchase history with totals on `/orders`; sellers see a sales summary and history on `/sell/orders`, with CSV download (`GET /api/seller/orders/export`, formula-injection guarded).
 - Emails added: welcome, review received, review hidden, listing sold out, saved price drop, saved back in stock.
+
+## Phone app (2026-11-30)
+- `apps/mobile` now matches the website for buyers and sellers: tabs Home, Saved, Messages, Cart, You; browse, item, shop, checkout, orders, reviews, messages, help, sell (apply, studio with photo/video picker, listings, sales with CSV share, delivery), settings. Staff tools, account recovery, privacy requests without an account and the staff-number check open the website in an in-app browser.
+- Sign-in: `lib/auth.tsx` (expo-auth-session, PKCE, refresh tokens, `com.katondo.marketplace://auth`), tokens in expo-secure-store. Config `EXPO_PUBLIC_AUTH_*` in `eas.json` profiles.
+- Shared UI in `components/ui.tsx`. Same API, same wording as the web; keep them in step when either changes.
+- Browser preview for testing: `expo export --platform web` (react-native-web is a dev dependency); session key `katondo.session` in localStorage on web only.
