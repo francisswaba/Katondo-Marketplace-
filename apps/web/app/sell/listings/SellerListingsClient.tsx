@@ -4,19 +4,21 @@ import type { Listing } from '@katondo/contracts';
 import { useCallback, useEffect, useState } from 'react';
 import { money } from '../../../lib/orders';
 import { useSignedInUser } from '../../../lib/useSignedInUser';
+import SellerAuctions from './SellerAuctions';
 
 type Row = Listing & { status: 'draft' | 'published' | 'paused' | 'removed' };
 type Payload = { seller: { id: string; displayName: string; verificationStatus: string } | null; listings: Row[] };
 
 const statusWords: Record<string, string> = { published: 'Showing', paused: 'Hidden', draft: 'Draft' };
 
-export default function SellerListingsClient() {
+export default function SellerListingsClient({ auctions = false }: { auctions?: boolean }) {
   const { user, checked, api, signIn } = useSignedInUser();
   const [data, setData] = useState<Payload | null>(null);
   const [edits, setEdits] = useState<Record<string, { price: string; quantity: string }>>({});
   const [busy, setBusy] = useState('');
   const [flash, setFlash] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const [filter, setFilter] = useState<'all' | 'showing' | 'hidden' | 'sold_out' | 'draft'>('all');
+  const [auctionFor, setAuctionFor] = useState<string | null>(null);
 
   const load = useCallback(() => api<Payload>('/api/seller/listings').then((payload) => {
     setData(payload);
@@ -59,6 +61,7 @@ export default function SellerListingsClient() {
         <a className="button-primary" href="/sell/studio">New listing</a>
       </div>
       <p className="orders-lede">Hide an item when you can’t sell it for a while, and show it again later. Set stock to 0 when it’s gone; it’s hidden from browsing until you add more, and people who saved it are told when it’s back.</p>
+      {auctions && <SellerAuctions api={api} listings={data.listings} verified={verified} chosen={auctionFor} onChosen={(id) => { setAuctionFor(id); if (id) window.scrollTo({ top: 0, behavior: 'smooth' }); }} />}
       <div className="saved-tabs" role="tablist" aria-label="Filter listings">
         {([['all', 'All'], ['showing', 'Showing'], ['hidden', 'Hidden'], ['sold_out', 'Sold out'], ['draft', 'Drafts']] as const).map(([key, label]) => (
           <button key={key} role="tab" type="button" aria-selected={filter === key} onClick={() => setFilter(key)}>{label}</button>
@@ -83,6 +86,7 @@ export default function SellerListingsClient() {
               <div className="manage-actions">
                 <button type="button" className="button-quiet" disabled={busy === listing.id || (edit.price === (listing.priceMinor / 100).toFixed(2) && edit.quantity === String(listing.quantity))} onClick={() => saveStock(listing)}>Save</button>
                 {listing.status === 'published' && <button type="button" className="button-quiet" disabled={busy === listing.id} onClick={() => update(listing, { status: 'paused' }, `“${listing.title}” is hidden. Buyers can’t see or order it.`)}>Hide</button>}
+                {auctions && verified && listing.status === 'published' && listing.quantity > 0 && <button type="button" className="button-quiet" onClick={() => { setAuctionFor(listing.id); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Auction</button>}
                 {(listing.status === 'paused' || listing.status === 'draft') && (
                   <button type="button" className="button-quiet" disabled={busy === listing.id || !verified} title={verified ? undefined : 'You can show listings once your seller account is approved.'} onClick={() => update(listing, { status: 'published' }, `“${listing.title}” is showing again.`)}>{listing.status === 'draft' ? 'Publish' : 'Show'}</button>
                 )}

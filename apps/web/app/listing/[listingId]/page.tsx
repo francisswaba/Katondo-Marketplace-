@@ -6,6 +6,7 @@ import { BottomNav, SiteFooter, SiteHeader } from '../../../components/SiteChrom
 import { getFeatures, getListing, getShopReviews } from '../../../lib/catalogue';
 import { formatMoney } from '../../../lib/market';
 import AddToCart from '../../../components/AddToCart';
+import AuctionPanel from '../../../components/AuctionPanel';
 import SaveButton from '../../../components/SaveButton';
 
 // Serve a cached copy and refresh it in the background at most once a minute.
@@ -77,7 +78,7 @@ export default async function ListingPage({ params }: Props) {
           )}
 
           {features.checkout
-            ? <AddToCart listingId={listing.id} available={listing.quantity} />
+            ? (features.auctions ? <AuctionPanel listingId={listing.id}><AddToCart listingId={listing.id} available={listing.quantity} /></AuctionPanel> : <AddToCart listingId={listing.id} available={listing.quantity} />)
             : (
               <div className="detail-actions">
                 <button className="button-primary" type="button" disabled>Buy now</button>

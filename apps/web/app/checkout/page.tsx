@@ -11,7 +11,7 @@ export default async function CheckoutPage() {
       <SiteHeader />
       <main className="shell orders-page">
         {features.checkout
-          ? <CheckoutClient />
+          ? <CheckoutClient payments={Boolean(features.payments)} />
           : <div className="messages-off"><h1>Checkout</h1><p>Buying on Katondo opens soon.</p></div>}
       </main>
       <BottomNav active="browse" />

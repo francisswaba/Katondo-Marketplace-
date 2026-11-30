@@ -150,6 +150,7 @@ export default function SellerOnboardingClient() {
         <div className="seller-header-actions">
           {user && <Link className="text-link" href="/sell/listings">Your listings</Link>}
           {user && <Link className="text-link" href="/sell/orders">Sales and delivery</Link>}
+          {user && <Link className="text-link" href="/sell/live">Go live</Link>}
           {user && <Link className="text-link" href="/account">Account settings</Link>}
           {user && <button className="text-button" type="button" onClick={signOut}>Sign out</button>}
           <Link className="text-link" href="/">Back to marketplace</Link>

@@ -3,6 +3,8 @@ import express, { type Router } from 'express';
 import type { Pool, PoolClient } from 'pg';
 import { requireAnyRole, type AuthenticatedRequest } from './access.js';
 import { recordActivity } from './activity.js';
+import { openAuctionFor } from './auctions.js';
+import { paymentsEnabled, paymentWindowMinutes, refundOrder } from './payments.js';
 import { queueEmail } from './email.js';
 import { ensurePlatformUser, findPlatformUserId } from './identity.js';
 import { getMarketConfiguration } from './market.js';
@@ -22,7 +24,7 @@ import { getMarketConfiguration } from './market.js';
 export const checkoutEnabled = () => process.env.CHECKOUT_ENABLED === 'true';
 const market = getMarketConfiguration();
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const openStatuses = ['pending', 'confirmed', 'ready_for_collection', 'dispatched', 'paid'];
+const openStatuses = ['awaiting_payment', 'pending', 'confirmed', 'ready_for_collection', 'dispatched', 'paid'];
 const mediaBase = () => (process.env.MEDIA_BASE_URL ?? '').replace(/\/$/, '');
 
 function money(minor: number, currency = market.currency) {
@@ -95,7 +97,8 @@ export function createOrdersRouter(pool: Pool, authenticate: express.RequestHand
       SELECT ci.listing_id, ci.quantity, l.title, l.price_minor, l.currency, l.quantity AS available, l.status,
              l.seller_id, s.display_name AS seller_name, s.user_id AS seller_user_id, s.verification_status, su.status AS seller_account,
              (SELECT COALESCE(m.thumbnail_key, m.object_key) FROM listing_media m WHERE m.listing_id = l.id AND m.media_type = 'image' ORDER BY m.sort_order LIMIT 1) AS image_key,
-             l.product_type
+             l.product_type,
+             EXISTS (SELECT 1 FROM auctions a WHERE a.listing_id = l.id AND a.status IN ('scheduled', 'live')) AS in_auction
       FROM cart_items ci JOIN listings l ON l.id = ci.listing_id JOIN sellers s ON s.id = l.seller_id JOIN users su ON su.id = s.user_id
       WHERE ci.user_id = $1 ORDER BY ci.added_at
     `, [userId]);
@@ -108,6 +111,7 @@ export function createOrdersRouter(pool: Pool, authenticate: express.RequestHand
     for (const row of items.rows) {
       const problem = row.seller_user_id === userId ? 'This is from your own shop.'
         : row.status !== 'published' || row.verification_status !== 'verified' || row.seller_account !== 'active' ? 'No longer available.'
+          : row.in_auction ? 'Up for auction now: bid instead.'
           : row.available < 1 ? 'Sold out.'
             : row.available < row.quantity ? `Only ${row.available} left.` : null;
       if (!groups.has(row.seller_id)) {
@@ -167,6 +171,7 @@ export function createOrdersRouter(pool: Pool, authenticate: express.RequestHand
       if (!listing.rows[0]) return void response.status(404).json({ error: 'That item isn’t available.' });
       if (listing.rows[0].seller_user_id === userId) return void response.status(400).json({ error: 'You can’t buy from your own shop.' });
       if (listing.rows[0].quantity < 1) return void response.status(409).json({ error: 'That item is sold out.' });
+      if (await openAuctionFor(pool, listingId)) return void response.status(409).json({ error: 'This item is up for auction. Place a bid instead.', code: 'in_auction' });
       const lines = await pool.query(`SELECT COUNT(*)::int AS count FROM cart_items WHERE user_id = $1 AND listing_id <> $2`, [userId, listingId]);
       if (lines.rows[0].count >= 50) return void response.status(400).json({ error: 'Your cart is full. Check out or remove something first.' });
       await pool.query(`
@@ -185,7 +190,9 @@ export function createOrdersRouter(pool: Pool, authenticate: express.RequestHand
   router.post('/api/checkout', authenticate, requireCheckout, async (request: AuthenticatedRequest, response) => {
     const groups = Array.isArray(request.body?.sellers) ? request.body.sellers : [];
     if (!groups.length || groups.length > 20) return void response.status(400).json({ error: 'Your cart is empty.' });
-    if (request.body?.paymentMethod !== 'direct' || request.body?.acceptDirectPayment !== true) {
+    const payThroughKatondo = request.body?.paymentMethod === 'katondo';
+    if (payThroughKatondo && !paymentsEnabled()) return void response.status(400).json({ error: 'Paying through Katondo isn’t switched on yet. Choose to pay the seller directly.' });
+    if (!payThroughKatondo && (request.body?.paymentMethod !== 'direct' || request.body?.acceptDirectPayment !== true)) {
       return void response.status(400).json({ error: 'Confirm that you’ll pay the seller directly.' });
     }
     const phone = zambianPhone(request.body?.contactPhone);
@@ -232,22 +239,23 @@ export function createOrdersRouter(pool: Pool, authenticate: express.RequestHand
           INSERT INTO orders (
             buyer_user_id, seller_id, listing_id, listing_title, quantity, total_minor, currency, country_code, status,
             reference, checkout_id, buyer_display_name, items_total_minor, delivery_fee_minor, fulfilment, delivery_option_id,
-            delivery_address, contact_phone, buyer_note, payment_method
-          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'pending',
+            delivery_address, contact_phone, buyer_note, payment_method, payment_status, payment_due_at
+          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $18,
             katondo_new_order_reference(),
-            $9, $10, $11, $12, $13, $14, $15, $16, $17, 'direct')
+            $9, $10, $11, $12, $13, $14, $15, $16, $17, $19, $20, CASE WHEN $19 = 'katondo' THEN NOW() + make_interval(mins => $21) ELSE NULL END)
           RETURNING id, reference
         `, [
           userId, sellerId, items.rows[0].listing_id, title.slice(0, 200), items.rows.reduce((sum, item) => sum + item.quantity, 0),
           itemsTotal + fee, market.currency, market.countryCode, checkoutId, request.user!.displayName?.slice(0, 80) || 'Katondo buyer',
           itemsTotal, fee, fulfilment, option?.id ?? null, fulfilment === 'seller_delivery' ? address : null, phone, cleanText(group?.note, 500),
+          payThroughKatondo ? 'awaiting_payment' : 'pending', payThroughKatondo ? 'katondo' : 'direct', payThroughKatondo ? 'unpaid' : 'not_applicable', paymentWindowMinutes(),
         ]);
         for (const item of items.rows) {
           await client.query(`
             INSERT INTO order_items (order_id, listing_id, title, unit_price_minor, quantity, line_total_minor) VALUES ($1, $2, $3, $4, $5, $6)
           `, [order.rows[0].id, item.listing_id, item.title, item.price_minor, item.quantity, Number(item.price_minor) * item.quantity]);
         }
-        await client.query(`INSERT INTO order_events (order_id, status, actor, actor_user_id) VALUES ($1, 'pending', 'buyer', $2)`, [order.rows[0].id, userId]);
+        await client.query(`INSERT INTO order_events (order_id, status, actor, actor_user_id) VALUES ($1, $3, 'buyer', $2)`, [order.rows[0].id, userId, payThroughKatondo ? 'awaiting_payment' : 'pending']);
         await client.query(`DELETE FROM cart_items WHERE user_id = $1 AND listing_id = ANY($2::uuid[])`, [userId, items.rows.map((item) => item.listing_id)]);
         created.push(order.rows[0]);
       }
@@ -260,12 +268,15 @@ export function createOrdersRouter(pool: Pool, authenticate: express.RequestHand
     } finally {
       client.release();
     }
-    response.status(201).json({ orders: created });
+    response.status(201).json({ orders: created, checkoutId: created.length ? (await pool.query(`SELECT checkout_id FROM orders WHERE id = $1`, [created[0].id])).rows[0]?.checkout_id : null, paymentRequired: payThroughKatondo });
     for (const order of created) {
       const row = await loadOrder(pool, order.id);
       if (!row) continue;
-      void notify(row, 'buyer', 'order_placed');
-      void notify(row, 'seller', 'order_received');
+      // Paid orders reach the seller once the payment completes (payments.ts).
+      if (!payThroughKatondo) {
+        void notify(row, 'buyer', 'order_placed');
+        void notify(row, 'seller', 'order_received');
+      }
       void recordActivity(pool, request, 'buyer', 'buyer.order_placed', { subjectType: 'order', subjectId: order.id });
     }
     for (const item of soldOut) {
@@ -279,7 +290,7 @@ export function createOrdersRouter(pool: Pool, authenticate: express.RequestHand
 
   const listColumns = `
     o.id, o.reference, o.status, o.listing_title, o.quantity, o.total_minor, o.items_total_minor, o.delivery_fee_minor,
-    o.currency, o.fulfilment, o.payment_method, o.created_at, o.completed_at, o.cancelled_at,
+    o.currency, o.fulfilment, o.payment_method, o.payment_status, o.payment_due_at, o.checkout_id, o.refunded_minor, o.created_at, o.completed_at, o.cancelled_at,
     s.id AS seller_id, s.display_name AS seller_name, o.buyer_display_name
   `;
 
@@ -288,6 +299,7 @@ export function createOrdersRouter(pool: Pool, authenticate: express.RequestHand
       id: row.id, reference: row.reference, status: row.status, title: row.listing_title, quantity: row.quantity,
       totalMinor: Number(row.total_minor), itemsTotalMinor: Number(row.items_total_minor ?? row.total_minor), deliveryFeeMinor: Number(row.delivery_fee_minor ?? 0),
       currency: String(row.currency).trim(), fulfilment: row.fulfilment, paymentMethod: row.payment_method,
+      paymentStatus: row.payment_status, paymentDueAt: row.payment_due_at?.toISOString?.() ?? null, checkoutId: row.checkout_id, refundedMinor: Number(row.refunded_minor ?? 0),
       sellerId: row.seller_id, sellerName: row.seller_name, buyerName: row.buyer_display_name,
       createdAt: row.created_at.toISOString(), completedAt: row.completed_at?.toISOString() ?? null, cancelledAt: row.cancelled_at?.toISOString() ?? null,
     };
@@ -315,7 +327,7 @@ export function createOrdersRouter(pool: Pool, authenticate: express.RequestHand
       if (!sellerId) return void response.json({ orders: [] });
       const result = await pool.query(`
         SELECT ${listColumns} FROM orders o JOIN sellers s ON s.id = o.seller_id
-        WHERE o.seller_id = $1 AND o.reference IS NOT NULL
+        WHERE o.seller_id = $1 AND o.reference IS NOT NULL AND o.status <> 'awaiting_payment'
         ORDER BY (o.status = ANY($2::text[])) DESC, o.created_at DESC LIMIT 300
       `, [sellerId, openStatuses]);
       response.json({ orders: result.rows.map(mapListRow) });
@@ -395,13 +407,16 @@ export function createOrdersRouter(pool: Pool, authenticate: express.RequestHand
       const row = detail.rows[0];
       const status = order.status;
       const actions: string[] = [];
+      const paidThroughKatondo = row.payment_method === 'katondo';
       if (role === 'buyer') {
-        if (['pending', 'confirmed'].includes(status)) actions.push('cancel');
+        if (status === 'awaiting_payment') actions.push('pay');
+        if (['awaiting_payment', 'pending', 'confirmed'].includes(status)) actions.push('cancel');
         if (['confirmed', 'ready_for_collection', 'dispatched'].includes(status)) actions.push('complete');
       } else {
         if (status === 'pending') actions.push('confirm');
         if (status === 'confirmed') actions.push(order.fulfilment === 'seller_delivery' ? 'dispatch' : 'ready');
-        if (['ready_for_collection', 'dispatched'].includes(status)) actions.push('complete');
+        // When Katondo holds the payment, only the buyer confirms they have the item.
+        if (['ready_for_collection', 'dispatched'].includes(status) && !paidThroughKatondo) actions.push('complete');
         if (['pending', 'confirmed', 'ready_for_collection', 'dispatched'].includes(status)) actions.push('cancel');
       }
       response.json({
@@ -430,7 +445,7 @@ export function createOrdersRouter(pool: Pool, authenticate: express.RequestHand
     ready: { from: ['confirmed'], to: 'ready_for_collection', by: 'seller', column: 'ready_at', fulfilment: 'collection', email: [['buyer', 'order_ready']] },
     dispatch: { from: ['confirmed'], to: 'dispatched', by: 'seller', column: 'dispatched_at', fulfilment: 'seller_delivery', email: [['buyer', 'order_dispatched']] },
     complete: { from: ['confirmed', 'ready_for_collection', 'dispatched'], to: 'completed', by: 'either', column: 'completed_at', email: [['buyer', 'order_completed'], ['seller', 'order_completed']] },
-    cancel: { from: ['pending', 'confirmed', 'ready_for_collection', 'dispatched'], to: 'cancelled', by: 'either', column: 'cancelled_at', needsReason: true, email: [] },
+    cancel: { from: ['awaiting_payment', 'pending', 'confirmed', 'ready_for_collection', 'dispatched'], to: 'cancelled', by: 'either', column: 'cancelled_at', needsReason: true, email: [] },
   };
 
   router.post('/api/orders/:orderId/:action', (request, response, next) => {
@@ -444,6 +459,7 @@ export function createOrdersRouter(pool: Pool, authenticate: express.RequestHand
     const client = await pool.connect();
     let order: OrderRow | undefined;
     let actor: 'buyer' | 'seller' = 'buyer';
+    let refundNeeded = false;
     try {
       const userId = await ensurePlatformUser(client, request.user!);
       await client.query('BEGIN');
@@ -453,9 +469,13 @@ export function createOrdersRouter(pool: Pool, authenticate: express.RequestHand
         return void response.status(404).json({ error: 'Order not found.' });
       }
       actor = order.seller_user_id === userId ? 'seller' : 'buyer';
+      const paymentRow = (await client.query(`SELECT payment_method, payment_status FROM orders WHERE id = $1`, [order.id])).rows[0];
+      const katondoPaid = paymentRow.payment_method === 'katondo';
+      refundNeeded = move.to === 'cancelled' && katondoPaid && ['paid', 'partly_refunded'].includes(paymentRow.payment_status);
       let allowedFrom = move.from;
-      if (move.to === 'cancelled' && actor === 'buyer') allowedFrom = ['pending', 'confirmed'];
-      if (move.to === 'completed' && actor === 'seller') allowedFrom = ['ready_for_collection', 'dispatched'];
+      if (move.to === 'cancelled' && actor === 'buyer') allowedFrom = ['awaiting_payment', 'pending', 'confirmed'];
+      if (move.to === 'cancelled' && actor === 'seller') allowedFrom = ['pending', 'confirmed', 'ready_for_collection', 'dispatched'];
+      if (move.to === 'completed' && actor === 'seller') allowedFrom = katondoPaid ? [] : ['ready_for_collection', 'dispatched'];
       if ((move.by !== 'either' && move.by !== actor) || !allowedFrom.includes(order.status) || (move.fulfilment && move.fulfilment !== order.fulfilment)) {
         await client.query('ROLLBACK');
         return void response.status(409).json({ error: actor === 'buyer' && move.to === 'cancelled'
@@ -483,7 +503,8 @@ export function createOrdersRouter(pool: Pool, authenticate: express.RequestHand
     } finally {
       client.release();
     }
-    response.json({ status: move.to });
+    response.json({ status: move.to, refunding: refundNeeded });
+    if (refundNeeded) await refundOrder(pool, order!.id, `Order cancelled by the ${actor}: ${reason ?? ''}`.trim(), null).catch((error) => console.error('Refund on cancel failed', (error as Error).message));
     const fresh = await loadOrder(pool, order!.id);
     if (!fresh) return;
     if (move.to === 'cancelled') void notify(fresh, actor === 'buyer' ? 'seller' : 'buyer', 'order_cancelled', { reason, cancelledBy: actor });
@@ -561,9 +582,10 @@ export async function cancelStaleOrders(pool: Pool) {
     UPDATE orders SET status = 'cancelled', cancelled_at = NOW(), cancelled_by = 'seller',
       cancel_reason = 'The seller didn’t confirm the order within 3 days.', updated_at = NOW()
     WHERE status = 'pending' AND reference IS NOT NULL AND created_at < NOW() - INTERVAL '3 days'
-    RETURNING id
+    RETURNING id, payment_method, payment_status
   `);
   for (const row of stale.rows) {
+    if (row.payment_method === 'katondo' && row.payment_status === 'paid') await refundOrder(pool, row.id, 'The seller didn’t confirm the order within 3 days.', null).catch(() => undefined);
     await pool.query(`UPDATE listings l SET quantity = l.quantity + oi.quantity FROM order_items oi WHERE oi.order_id = $1 AND oi.listing_id = l.id`, [row.id]);
     await pool.query(`INSERT INTO order_events (order_id, status, actor, note) VALUES ($1, 'cancelled', 'system', 'Not confirmed within 3 days')`, [row.id]);
     const order = await pool.query(`

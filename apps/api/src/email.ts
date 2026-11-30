@@ -1,5 +1,6 @@
 import { EmailClient } from '@azure/communication-email';
 import type { Pool, PoolClient } from 'pg';
+import { notifyUser } from './notifications.js';
 
 /**
  * Email notifications.
@@ -17,7 +18,7 @@ type Database = Pool | PoolClient;
 type Params = Record<string, string | number | null | undefined>;
 
 /** Who may switch an email off. Essential emails (security, help cases, account changes) always send. */
-type Preference = 'message_emails' | 'order_updates' | 'seller_activity_alerts' | 'saved_item_emails';
+type Preference = 'message_emails' | 'order_updates' | 'seller_activity_alerts' | 'saved_item_emails' | 'auction_emails';
 
 export type EmailTemplate =
   | 'support_reply' | 'support_resolved'
@@ -29,6 +30,9 @@ export type EmailTemplate =
   | 'staff_access_granted' | 'staff_access_changed' | 'staff_access_removed'
   | 'order_placed' | 'order_received' | 'order_confirmed' | 'order_ready' | 'order_dispatched' | 'order_completed' | 'order_cancelled'
   | 'welcome' | 'review_received' | 'review_hidden' | 'listing_sold_out' | 'saved_price_drop' | 'saved_back_in_stock'
+  | 'auction_outbid' | 'auction_won' | 'auction_sold' | 'auction_no_sale' | 'auction_cancelled' | 'auction_started'
+  | 'payment_received' | 'payment_failed' | 'payout_sent' | 'refund_sent' | 'payout_details_changed'
+  | 'live_started'
   | 'email_test';
 
 const provider = () => (process.env.EMAIL_PROVIDER || 'acs').toLowerCase();
@@ -52,6 +56,11 @@ export async function queueEmail(database: Database, input: {
   /** Skip if an email with the same key was queued within this many minutes. */
   dedupe?: { key: string; minutes: number };
 }) {
+  // The same event goes to the person's notification list and, if they allow it, their phone.
+  if (input.userId && !silentTemplates.has(input.template)) {
+    const summary = summarizeEmail(input.template, input.params ?? {});
+    await notifyUser(database, { userId: input.userId, kind: input.template, ...summary, dedupeMinutes: input.dedupe?.minutes });
+  }
   try {
     if (!emailEnabled() || !input.to || !emailPattern.test(input.to)) return false;
     if (input.preference && input.userId) {
@@ -284,6 +293,80 @@ function compose(template: EmailTemplate, params: Params): Rendered {
         { p: `“${text(params.title)}”, which you saved, is available again at ${text(params.price)}.` },
         { button: { label: 'See the item', href: `${webUrl()}/listing/${encodeURIComponent(text(params.listingId))}` } },
       ] };
+    case 'auction_outbid':
+      return { optional: true, subject: `You’ve been outbid on “${text(params.title)}”`, blocks: [
+        { p: 'Hi,' },
+        { p: `Someone bid ${text(params.amount)} on “${text(params.title)}”. The auction ends ${date(params.endsAt)}.` },
+        { button: { label: 'Bid again', href: `${webUrl()}/auctions/${encodeURIComponent(text(params.auctionId))}` } },
+      ] };
+    case 'auction_won':
+      return { subject: `You won “${text(params.title)}”`, blocks: [
+        { p: `Hi ${name},` },
+        { p: `Your bid of ${text(params.amount)} won “${text(params.title)}”. We’ve made an order (${ref}) with ${text(params.sellerName)}. ${text(params.paymentNote)}` },
+        { p: 'Arrange collection with the seller in Katondo messages, and meet somewhere public.' },
+        { button: { label: 'See your order', href: orderUrl(params) } },
+      ] };
+    case 'auction_sold':
+      return { subject: `Sold at auction: “${text(params.title)}”`, blocks: [
+        { p: `Hi ${name},` },
+        { p: `“${text(params.title)}” sold for ${text(params.amount)} to ${text(params.buyerName)}. The order is ${ref}. ${text(params.paymentNote)}` },
+        { button: { label: 'See the order', href: orderUrl(params) } },
+      ] };
+    case 'auction_no_sale':
+      return { subject: `Your auction for “${text(params.title)}” has ended`, blocks: [
+        { p: `Hi ${name},` },
+        { p: params.reason === 'reserve_not_met' ? `The highest bid, ${text(params.amount)}, was below your reserve, so the item didn’t sell. You can message the top bidder or run the auction again.` : 'Nobody bid this time. You can run the auction again, perhaps with a lower starting bid.' },
+        { button: { label: 'Your listings', href: `${webUrl()}/sell/listings` } },
+      ] };
+    case 'auction_cancelled':
+      return { subject: `Auction cancelled: “${text(params.title)}”`, blocks: [
+        { p: 'Hi,' },
+        { p: `The auction for “${text(params.title)}” was cancelled${params.reason ? `: ${text(params.reason)}` : '.'} Your bid no longer counts.` },
+        { button: { label: 'See other auctions', href: `${webUrl()}/auctions` } },
+      ] };
+    case 'auction_started':
+      return { optional: true, subject: `Auction now live: “${text(params.title)}”`, blocks: [
+        { p: 'Hi,' },
+        { p: `${text(params.sellerName)}, a shop you follow, has started an auction for “${text(params.title)}”. Bidding starts at ${text(params.amount)} and ends ${date(params.endsAt)}.` },
+        { button: { label: 'Watch and bid', href: `${webUrl()}/auctions/${encodeURIComponent(text(params.auctionId))}` } },
+      ] };
+    case 'live_started':
+      return { optional: true, subject: `${text(params.sellerName)} is live now`, blocks: [
+        { p: 'Hi,' },
+        { p: `${text(params.sellerName)}, a shop you follow, has started a live video: “${text(params.title)}”.` },
+        { button: { label: 'Watch now', href: `${webUrl()}/live/${encodeURIComponent(text(params.streamId))}` } },
+      ] };
+    case 'payment_received':
+      return { subject: `Payment received for ${ref}`, blocks: [
+        { p: `Hi ${name},` },
+        { p: `We’ve received ${text(params.amount)} for order ${ref} (“${text(params.title)}”). ${params.role === 'seller' ? 'Katondo holds it and pays you, less the commission, once the buyer confirms they have the item.' : 'Katondo holds it and pays the seller once you confirm you have the item.'}` },
+        { button: { label: 'See the order', href: orderUrl(params) } },
+      ] };
+    case 'payment_failed':
+      return { subject: `Payment didn’t go through for ${ref}`, blocks: [
+        { p: `Hi ${name},` },
+        { p: `Your payment of ${text(params.amount)} for order ${ref} didn’t go through${params.reason ? ` (${text(params.reason)})` : ''}. No money was taken. You can try again from the order.` },
+        { button: { label: 'Try again', href: orderUrl(params) } },
+      ] };
+    case 'payout_sent':
+      return { subject: `We’ve paid you ${text(params.amount)}`, blocks: [
+        { p: `Hi ${name},` },
+        { p: `We’ve sent ${text(params.amount)} to ${text(params.destination)} for order ${ref}, after a ${text(params.commission)} commission.` },
+        { button: { label: 'See your sales', href: `${webUrl()}/sell/orders` } },
+      ] };
+    case 'refund_sent':
+      return { subject: `Refund for ${ref}`, blocks: [
+        { p: `Hi ${name},` },
+        { p: `We’ve refunded ${text(params.amount)} to ${text(params.destination)} for order ${ref}. It can take a few minutes to show.` },
+        { button: { label: 'See the order', href: orderUrl(params) } },
+      ] };
+    case 'payout_details_changed':
+      return { subject: 'Your payout number was changed', blocks: [
+        { p: `Hi ${name},` },
+        { p: `The mobile money number Katondo pays your sales to was just changed to ${text(params.destination)}.` },
+        { p: 'If you didn’t do this, open a help request straight away and change your password. Katondo will never ask for your PIN.' },
+        { button: { label: 'Get help', href: `${webUrl()}/help/new?category=account` } },
+      ] };
     case 'email_test':
       return { subject: 'Katondo email is working', blocks: [
         { p: 'This is a test from Katondo’s email system. If you can read it, emails from Katondo are being delivered.' },
@@ -312,6 +395,19 @@ const footerText = (optional?: boolean) => [
   optional ? `Choose which emails you get: ${webUrl()}/account` : '',
   'Katondo.zm Marketplace, Lusaka, Zambia.',
 ].filter(Boolean).join('\n');
+
+/** Templates that never become in-app notifications (sent to people without an account, or tests). */
+const silentTemplates = new Set<EmailTemplate>(['support_received_anonymous', 'support_reply_anonymous', 'support_resolved_anonymous', 'recovery_received', 'recovery_alert_old_email', 'email_test']);
+
+/** A one-line version of an email for a notification: its subject, its first real sentence and where its button goes. */
+export function summarizeEmail(template: EmailTemplate, params: Params) {
+  const { subject, blocks } = compose(template, params);
+  const sentence = blocks.find((block): block is { p: string } => 'p' in block && !/^(Hi|Hello|Dear)\b/.test(block.p));
+  const button = blocks.find((block): block is { button: { label: string; href: string } } => 'button' in block);
+  const href = button?.button.href ?? '';
+  const url = href.startsWith(webUrl()) ? href.slice(webUrl().length) || '/' : null;
+  return { title: subject, body: sentence?.p ?? null, url };
+}
 
 export function renderEmail(template: EmailTemplate, params: Params) {
   const { subject, blocks, optional } = compose(template, params);

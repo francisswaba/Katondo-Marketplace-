@@ -19,6 +19,8 @@ type Preferences = {
   staffOperationalAlerts: boolean;
   messageEmails?: boolean;
   savedItemEmails?: boolean;
+  pushNotifications?: boolean;
+  auctionEmails?: boolean;
   available: { buyer: boolean; seller: boolean; staff: boolean };
 };
 
@@ -151,7 +153,7 @@ export default function AccountSettingsClient() {
   return (
     <main className="account-shell">
       <header className="admin-topbar"><div><Link className="wordmark" href="/"><BrandMark />katondo</Link><span className="admin-badge">Account</span></div><div className="admin-user"><span>{data.account.displayName || data.account.email || 'Katondo member'}</span><button className="text-button" type="button" onClick={signOut}>Sign out</button><ThemeToggle /></div></header>
-      <section className="account-heading"><p className="eyebrow">Account settings</p><h1>Make Katondo work for you.</h1><p>Security details stay with the approved sign-in provider. Marketplace preferences are stored by Katondo.</p><p className="account-links"><a className="button-quiet" href="/orders">Purchase history</a><a className="button-quiet" href="/saved">Saved items and shops</a><a className="button-quiet" href="/sell/listings">Your listings</a><a className="button-quiet" href="/sell/orders">Sales and delivery</a></p></section>
+      <section className="account-heading"><p className="eyebrow">Account settings</p><h1>Make Katondo work for you.</h1><p>Security details stay with the approved sign-in provider. Marketplace preferences are stored by Katondo.</p><p className="account-links"><a className="button-quiet" href="/orders">Purchase history</a><a className="button-quiet" href="/saved">Saved items and shops</a><a className="button-quiet" href="/notifications">Notifications</a><a className="button-quiet" href="/sell/listings">Your listings</a><a className="button-quiet" href="/sell/orders">Sales and delivery</a><a className="button-quiet" href="/sell/live">Go live</a></p></section>
       {message && <p className="admin-flash">{message}</p>}
       {data.account.status === 'pending_deletion' && (
         <section className="closing-banner" role="status">
@@ -174,6 +176,8 @@ export default function AccountSettingsClient() {
         <div className="preference-list">
           <PreferenceRow label="Marketplace updates" detail="Important product and service announcements." checked={preferences.marketplaceUpdates} onChange={(value) => updatePreference('marketplaceUpdates', value)} />
           <PreferenceRow label="Saved item emails" detail="An email when something you saved gets cheaper or is back in stock." checked={preferences.savedItemEmails !== false} onChange={(value) => updatePreference('savedItemEmails', value)} />
+          <PreferenceRow label="Phone and browser notifications" detail="Alerts for orders, messages, auctions and payments on devices where you’ve turned them on." checked={preferences.pushNotifications !== false} onChange={(value) => updatePreference('pushNotifications', value)} />
+          <PreferenceRow label="Auction emails" detail="When you’re outbid, and when a shop you follow starts an auction." checked={preferences.auctionEmails !== false} onChange={(value) => updatePreference('auctionEmails', value)} />
           <PreferenceRow label="Message emails" detail="An email when someone messages you. At most one per conversation every 30 minutes." checked={preferences.messageEmails !== false} onChange={(value) => updatePreference('messageEmails', value)} />
           <PreferenceRow label="Offers and discovery" detail="Optional promotions, recommendations and marketplace news." checked={preferences.marketingEmails} onChange={(value) => updatePreference('marketingEmails', value)} />
           {preferences.available.buyer && <><PreferenceRow label="Order updates" detail="Purchase, delivery, return and dispute updates." checked={preferences.orderUpdates} onChange={(value) => updatePreference('orderUpdates', value)} /><PreferenceRow label="Saved-search alerts" detail="Notifications when matching items become available." checked={preferences.savedSearchAlerts} onChange={(value) => updatePreference('savedSearchAlerts', value)} /></>}

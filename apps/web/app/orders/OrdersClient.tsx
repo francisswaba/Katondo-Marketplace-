@@ -21,7 +21,7 @@ export function OrderList({ orders, labels, showBuyer }: { orders: OrderSummary[
   );
 }
 
-export default function OrdersClient({ placed }: { placed: string | null }) {
+export default function OrdersClient({ placed, paid = false }: { placed: string | null; paid?: boolean }) {
   const { user, checked, api, signIn } = useSignedInUser();
   const [orders, setOrders] = useState<OrderSummary[] | null>(null);
   const [error, setError] = useState('');
@@ -51,7 +51,7 @@ export default function OrdersClient({ placed }: { placed: string | null }) {
       {placed && (
         <div className="order-placed" role="status">
           <strong>{placed.includes(',') ? 'Your orders are placed.' : 'Your order is placed.'}</strong>
-          <p>We’ve sent it to the seller{placed.includes(',') ? 's' : ''} and emailed you a copy ({placed.split(',').join(', ')}). Sellers have 3 days to confirm. Pay them directly when you collect or receive your items.</p>
+          <p>We’ve sent it to the seller{placed.includes(',') ? 's' : ''} and emailed you a copy ({placed.split(',').join(', ')}). Sellers have 3 days to confirm. {paid ? 'Your payment is held by Katondo until you confirm you have your items.' : 'Pay them directly when you collect or receive your items.'}</p>
         </div>
       )}
       {!orders.length && <div className="orders-empty"><p>You haven’t ordered anything yet.</p><a className="button-primary" href="/browse">Browse Katondo</a></div>}

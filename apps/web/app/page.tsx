@@ -2,14 +2,14 @@ import { productTypes } from '@katondo/contracts';
 import ListingFeed from '../components/ListingFeed';
 import PatternArt from '../components/PatternArt';
 import { BottomNav, SiteFooter, SiteHeader } from '../components/SiteChrome';
-import { getCatalogue } from '../lib/catalogue';
+import { getCatalogue, getFeatures } from '../lib/catalogue';
 import { fallbackMarket } from '../lib/market';
 
 // Serve a cached copy and refresh it in the background at most once a minute.
 export const revalidate = 60;
 
 export default async function Home() {
-  const catalogue = await getCatalogue();
+  const [catalogue, features] = await Promise.all([getCatalogue(), getFeatures()]);
   const market = catalogue?.market ?? fallbackMarket();
   const listings = catalogue?.listings ?? [];
 
@@ -44,10 +44,18 @@ export default async function Home() {
           ))}
         </nav>
 
-        <aside className="live-strip">
-          <span className="live-dot" aria-hidden="true" />
-          <p><strong>Live auctions are on the way.</strong> Bid on items while sellers show them on camera.</p>
-        </aside>
+        {features.auctions || features.live ? (
+          <a className="live-strip live-strip-link" href={features.live ? '/live' : '/auctions'}>
+            <span className="live-dot" aria-hidden="true" />
+            <p><strong>{features.live ? 'Live now on Katondo.' : 'Live auctions.'}</strong> {features.live ? 'Watch sellers show their items on camera, and bid as it happens.' : 'Bid on items from sellers across Zambia. The highest bid wins.'}</p>
+            <span className="live-strip-go">{features.live ? 'Watch' : 'See auctions'}</span>
+          </a>
+        ) : (
+          <aside className="live-strip">
+            <span className="live-dot" aria-hidden="true" />
+            <p><strong>Live auctions are on the way.</strong> Bid on items while sellers show them on camera.</p>
+          </aside>
+        )}
 
         <section className="section" aria-labelledby="newest">
           <div className="section-head">

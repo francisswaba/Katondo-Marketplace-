@@ -17,6 +17,10 @@ import { createAccountRouter, purgeClosedAccounts } from './account.js';
 import { queueEmail, startEmailWorker } from './email.js';
 import { createMediaRouter, startMediaCleanup } from './media.js';
 import { createStaffAccessRouter, grantedStaffRoles } from './staffAccess.js';
+import { createAuctionsRouter, startAuctionJobs } from './auctions.js';
+import { createLiveRouter, startLiveJobs } from './live.js';
+import { createNotificationsRouter, startPushWorker } from './notifications.js';
+import { createPaymentsRouter, startPaymentJobs } from './payments.js';
 import { createOrdersRouter, startOrderJobs } from './orders.js';
 import { createSavedRouter } from './saved.js';
 import { createListingsRouter, listingColumns, mapListingRow } from './listings.js';
@@ -629,6 +633,10 @@ app.use(createMediaRouter(pool, authenticate));
 app.use(createStaffAccessRouter(pool, authenticate));
 app.use(createOrdersRouter(pool, authenticate));
 app.use(createSavedRouter(pool, authenticate));
+app.use(createAuctionsRouter(pool, authenticate));
+app.use(createNotificationsRouter(pool, authenticate));
+app.use(createPaymentsRouter(pool, authenticate));
+app.use(createLiveRouter(pool, authenticate));
 app.use(createListingsRouter(pool, authenticate));
 app.use(createReviewsRouter(pool, authenticate));
 app.use(createMessagingRouter(pool, authenticate));
@@ -638,6 +646,10 @@ scheduleActivityRetention(pool);
 startEmailWorker(pool);
 startMediaCleanup(pool);
 startOrderJobs(pool);
+startAuctionJobs(pool);
+startPushWorker(pool);
+startPaymentJobs(pool);
+startLiveJobs(pool);
 
 // Anonymise accounts whose 30-day restore period has ended: shortly after start, then every 6 hours.
 const runAccountPurge = () => purgeClosedAccounts(pool).then((count) => {

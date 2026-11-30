@@ -6,12 +6,13 @@ import { useSignedInUser } from '../../lib/useSignedInUser';
 
 type Choice = { fulfilment: 'collection' | 'seller_delivery'; address: string; note: string };
 
-export default function CheckoutClient() {
+export default function CheckoutClient({ payments = false }: { payments?: boolean }) {
   const { user, checked, api, signIn } = useSignedInUser();
   const [cart, setCart] = useState<Cart | null>(null);
   const [choices, setChoices] = useState<Record<string, Choice>>({});
   const [phone, setPhone] = useState('');
   const [accepted, setAccepted] = useState(false);
+  const [method, setMethod] = useState<'katondo' | 'direct'>(payments ? 'katondo' : 'direct');
   const [error, setError] = useState('');
   const [placing, setPlacing] = useState(false);
 
@@ -48,15 +49,17 @@ export default function CheckoutClient() {
     event.preventDefault();
     setPlacing(true); setError('');
     try {
-      const result = await api<{ orders: Array<{ id: string; reference: string }> }>('/api/checkout', {
+      const result = await api<{ orders: Array<{ id: string; reference: string }>; checkoutId: string | null; paymentRequired?: boolean }>('/api/checkout', {
         method: 'POST',
         body: {
-          paymentMethod: 'direct', acceptDirectPayment: accepted, contactPhone: phone,
+          paymentMethod: method, acceptDirectPayment: method === 'direct' ? accepted : undefined, contactPhone: phone,
           sellers: cart!.sellers.map((seller) => ({ sellerId: seller.sellerId, fulfilment: choices[seller.sellerId].fulfilment, deliveryAddress: choices[seller.sellerId].address, note: choices[seller.sellerId].note })),
         },
       });
       window.dispatchEvent(new Event('katondo-cart-changed'));
-      window.location.href = `/orders?placed=${result.orders.map((order) => order.reference).join(',')}`;
+      window.location.href = result.paymentRequired && result.checkoutId
+        ? `/pay/${result.checkoutId}`
+        : `/orders?placed=${result.orders.map((order) => order.reference).join(',')}`;
     } catch (failure) {
       setError((failure as Error).message);
       setPlacing(false);
@@ -106,15 +109,32 @@ export default function CheckoutClient() {
           <div><dt>Delivery</dt><dd>{totals.delivery ? money(totals.delivery, cart.currency) : 'Free (collection)'}</dd></div>
           <div className="summary-total"><dt>Total</dt><dd>{money(totals.items + totals.delivery, cart.currency)}</dd></div>
         </dl>
-        <div className="pay-direct">
-          <strong>You pay each seller directly</strong>
-          <p>Pay in cash or by mobile money when you collect or receive your items, after you’ve checked them. Paying through Katondo is coming later.</p>
-          <p>Katondo isn’t part of payments made directly, can’t refund them, and isn’t responsible if something goes wrong with them, to the extent the law allows. Never pay before you’re sure the seller and the item are real.</p>
-        </div>
-        <label className="policy-check"><input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} required /><span>I understand I’ll pay the seller directly</span></label>
+        {payments && (
+          <fieldset className="checkout-choice pay-choice">
+            <legend>How will you pay?</legend>
+            <label className="choice-card">
+              <input type="radio" name="pay" checked={method === 'katondo'} onChange={() => setMethod('katondo')} />
+              <span><strong>Pay now by mobile money</strong><small>MTN, Airtel or Zamtel. Katondo holds your money and only pays the seller once you’ve confirmed you have the item. If the order is cancelled, you get it back.</small></span>
+            </label>
+            <label className="choice-card">
+              <input type="radio" name="pay" checked={method === 'direct'} onChange={() => setMethod('direct')} />
+              <span><strong>Pay the seller directly</strong><small>Cash or mobile money when you collect or receive it.</small></span>
+            </label>
+          </fieldset>
+        )}
+        {method === 'direct' && (
+          <>
+            <div className="pay-direct">
+              <strong>You pay each seller directly</strong>
+              <p>Pay in cash or by mobile money when you collect or receive your items, after you’ve checked them.</p>
+              <p>Katondo isn’t part of payments made directly, can’t refund them, and isn’t responsible if something goes wrong with them, to the extent the law allows. Never pay before you’re sure the seller and the item are real.</p>
+            </div>
+            <label className="policy-check"><input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} required /><span>I understand I’ll pay the seller directly</span></label>
+          </>
+        )}
         {error && <p className="studio-message error" role="alert">{error}</p>}
-        <button className="button-primary" type="submit" disabled={placing || !accepted}>{placing ? 'Placing your order…' : cart.sellers.length > 1 ? `Place ${cart.sellers.length} orders` : 'Place order'}</button>
-        <p className="summary-small">Nothing is charged now. Sellers have 3 days to confirm.</p>
+        <button className="button-primary" type="submit" disabled={placing || (method === 'direct' && !accepted)}>{placing ? 'Placing your order…' : method === 'katondo' ? `Continue to pay ${money(totals.items + totals.delivery, cart.currency)}` : cart.sellers.length > 1 ? `Place ${cart.sellers.length} orders` : 'Place order'}</button>
+        <p className="summary-small">{method === 'katondo' ? 'Next, you approve the payment on your phone with your mobile money PIN.' : 'Nothing is charged now. Sellers have 3 days to confirm.'}</p>
       </aside>
     </form>
   );

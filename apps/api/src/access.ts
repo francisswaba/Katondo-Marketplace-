@@ -79,6 +79,10 @@ export function capabilitiesForRoles(roles: UserRole[]) {
     handleMessageReports: has('super_administrator', 'administrator', 'customer_support'),
     viewSupportCases: has('super_administrator', 'administrator', 'customer_support', 'auditor'),
     handleSupportCases: has('super_administrator', 'administrator', 'customer_support'),
+    viewAuctions: has('super_administrator', 'administrator', 'customer_support', 'platform_operator', 'auditor'),
+    manageAuctions: has('super_administrator', 'administrator', 'customer_support', 'platform_operator'),
+    viewPayments: has('super_administrator', 'administrator', 'finance_operator', 'auditor'),
+    managePayments: has('super_administrator', 'finance_operator'),
   };
 }
 

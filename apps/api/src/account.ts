@@ -31,6 +31,8 @@ function preferenceResponse(row: Record<string, unknown>, roles: string[]) {
     staffOperationalAlerts: row.staff_operational_alerts === true,
     messageEmails: row.message_emails !== false,
     savedItemEmails: row.saved_item_emails !== false,
+    pushNotifications: row.push_notifications !== false,
+    auctionEmails: row.auction_emails !== false,
     available: {
       buyer: roles.includes('buyer'),
       seller: isSeller(roles),
@@ -124,6 +126,12 @@ export function createAccountRouter(pool: Pool, authenticate: Authenticate) {
       }
       if (typeof request.body?.savedItemEmails === 'boolean') {
         saved = (await pool.query(`UPDATE user_preferences SET saved_item_emails = $2 WHERE user_id = $1 RETURNING *`, [userId, request.body.savedItemEmails])).rows[0];
+      }
+      if (typeof request.body?.pushNotifications === 'boolean') {
+        saved = (await pool.query(`UPDATE user_preferences SET push_notifications = $2 WHERE user_id = $1 RETURNING *`, [userId, request.body.pushNotifications])).rows[0];
+      }
+      if (typeof request.body?.auctionEmails === 'boolean') {
+        saved = (await pool.query(`UPDATE user_preferences SET auction_emails = $2 WHERE user_id = $1 RETURNING *`, [userId, request.body.auctionEmails])).rows[0];
       }
       await recordActivity(pool, request, request.user!.actorType === 'staff' ? 'staff' : request.user!.actorType, 'account.preferences_updated');
       response.json({ preferences: preferenceResponse(saved, roles) });
@@ -269,6 +277,9 @@ export async function purgeClosedAccounts(pool: Pool) {
       await client.query(`DELETE FROM user_blocks WHERE blocker_user_id = $1 OR blocked_user_id = $1`, [row.id]);
       await client.query(`DELETE FROM saved_listings WHERE user_id = $1`, [row.id]);
       await client.query(`DELETE FROM followed_shops WHERE user_id = $1`, [row.id]);
+      await client.query(`DELETE FROM notifications WHERE user_id = $1`, [row.id]);
+      await client.query(`DELETE FROM push_subscriptions WHERE user_id = $1`, [row.id]);
+      await client.query(`UPDATE auction_bids SET contact_phone = NULL, bidder_name = NULL WHERE bidder_user_id = $1`, [row.id]);
       await client.query(`DELETE FROM cart_items WHERE user_id = $1`, [row.id]);
       await client.query(`DELETE FROM activity_events WHERE actor_user_id = $1`, [row.id]);
       await client.query(`UPDATE messages SET body = 'This message was removed when the account was closed.' WHERE sender_user_id = $1`, [row.id]);

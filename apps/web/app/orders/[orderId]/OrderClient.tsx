@@ -73,9 +73,18 @@ export default function OrderClient({ orderId, features }: { orderId: string; fe
       {flash && <p className="studio-message success" role="status">{flash}</p>}
       {error && <p className="studio-message error" role="alert">{error}</p>}
 
+      {order.paymentMethod === 'katondo' && (
+        <p className={`pay-status pay-${order.paymentStatus}`}>
+          {order.paymentStatus === 'unpaid' && `Not paid yet${order.paymentDueAt ? `: pay by ${dateTime(order.paymentDueAt)}` : ''}.`}
+          {order.paymentStatus === 'paid' && (role === 'buyer' ? 'Paid through Katondo. We hold it until you confirm you have the item.' : 'Paid through Katondo. You’re paid once the buyer confirms they have it, or 5 days after you hand it over.')}
+          {order.paymentStatus === 'refunded' && `Refunded ${money(order.refundedMinor ?? order.totalMinor, order.currency)} to the buyer.`}
+          {order.paymentStatus === 'partly_refunded' && `Partly refunded: ${money(order.refundedMinor ?? 0, order.currency)}.`}
+        </p>
+      )}
       {actions.length > 0 && (
         <div className="order-actions">
-          {actions.filter((action) => action !== 'cancel').map((action) => (
+          {actions.includes('pay') && order.checkoutId && <a className="button-primary" href={`/pay/${order.checkoutId}`}>Pay {money(order.totalMinor, order.currency)}</a>}
+          {actions.filter((action) => action !== 'cancel' && action !== 'pay').map((action) => (
             <button key={action} type="button" className={actionText[action].primary ? 'button-primary' : 'button-quiet'} disabled={busy} onClick={() => act(action)}>{action === 'complete' ? completeLabel : actionText[action].label}</button>
           ))}
           {actions.includes('cancel') && !cancelling && <button type="button" className="button-quiet" disabled={busy} onClick={() => act('cancel')}>Cancel order</button>}
@@ -97,7 +106,7 @@ export default function OrderClient({ orderId, features }: { orderId: string; fe
             <div><dt>{fulfilmentLabel(order.fulfilment)}</dt><dd>{order.deliveryFeeMinor ? money(order.deliveryFeeMinor, order.currency) : 'Free'}</dd></div>
             <div className="summary-total"><dt>Total</dt><dd>{money(order.totalMinor, order.currency)}</dd></div>
           </dl>
-          <p className="summary-small">{role === 'buyer' ? `Pay ${order.sellerName} directly when you ${order.fulfilment === 'seller_delivery' ? 'receive' : 'collect'} it, after checking it.` : `The buyer pays you directly on ${order.fulfilment === 'seller_delivery' ? 'delivery' : 'collection'}.`}</p>
+          {order.paymentMethod !== 'katondo' && <p className="summary-small">{role === 'buyer' ? `Pay ${order.sellerName} directly when you ${order.fulfilment === 'seller_delivery' ? 'receive' : 'collect'} it, after checking it.` : `The buyer pays you directly on ${order.fulfilment === 'seller_delivery' ? 'delivery' : 'collection'}.`}</p>}
         </section>
         <section>
           <h2>{order.fulfilment === 'seller_delivery' ? 'Delivery' : 'Collection'}</h2>

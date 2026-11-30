@@ -5,11 +5,12 @@ import { apiUrl } from '../../../lib/catalogue';
 import { money, openStatuses, sellerStatusLabels, type OrderSummary } from '../../../lib/orders';
 import { useSignedInUser } from '../../../lib/useSignedInUser';
 import { OrderList } from '../../orders/OrdersClient';
+import PayoutSettings from './PayoutSettings';
 
 type Delivery = { offers: boolean; area: string; feeMinor: number; minDays: number; maxDays: number };
 type Summary = { currency: string; completed: number; completedMinor: number; monthCompleted: number; monthMinor: number; open: number; cancelled: number };
 
-export default function SellerOrdersClient() {
+export default function SellerOrdersClient({ payments = false }: { payments?: boolean }) {
   const { user, checked, api, signIn } = useSignedInUser();
   const [orders, setOrders] = useState<OrderSummary[] | null>(null);
   const [delivery, setDelivery] = useState<Delivery | null>(null);
@@ -72,6 +73,7 @@ export default function SellerOrdersClient() {
         </>
       )}
 
+      {payments && <PayoutSettings api={api} />}
       {delivery && (
         <form className="cart-seller delivery-settings" onSubmit={saveDelivery}>
           <h2>Delivery</h2>

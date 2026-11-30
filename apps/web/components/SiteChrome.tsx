@@ -1,6 +1,7 @@
 import BrandMark from './BrandMark';
 import MessagesBadge from './MessagesBadge';
 import CartBadge from './CartBadge';
+import NotificationsBell from './NotificationsBell';
 import { getFeatures } from '../lib/catalogue';
 import ThemeToggle from './ThemeToggle';
 
@@ -38,6 +39,7 @@ export async function SiteHeader({ query = '', live = false }: { query?: string;
       </form>
       <nav className="header-nav" aria-label="Main">
         <a href="/browse">Browse</a>
+        {(features.auctions || features.live) && <a href={features.live ? '/live' : '/auctions'} className="nav-live"><span className="live-dot" aria-hidden="true" />{features.live ? 'Live' : 'Auctions'}</a>}
         {features.messaging && <a href="/messages" className="messages-link">Messages<MessagesBadge /></a>}
         <a href="/saved">Saved</a>
         {features.checkout && <a href="/cart" className="messages-link">Cart<CartBadge /></a>}
@@ -45,6 +47,7 @@ export async function SiteHeader({ query = '', live = false }: { query?: string;
         <a className="button-primary" href="/sell/studio">Sell an item</a>
       </nav>
       {features.checkout && <a href="/cart" className="header-cart" aria-label="Cart"><Icon name="cart" /><CartBadge /></a>}
+      <NotificationsBell />
       <ThemeToggle />
     </header>
   );

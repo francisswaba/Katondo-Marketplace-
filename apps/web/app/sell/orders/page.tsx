@@ -10,7 +10,7 @@ export default async function SellerOrdersPage() {
     <>
       <SiteHeader />
       <main className="shell orders-page">
-        {features.checkout ? <SellerOrdersClient /> : <div className="messages-off"><h1>Sales</h1><p>Buying on Katondo opens soon.</p></div>}
+        {features.checkout ? <SellerOrdersClient payments={Boolean(features.payments)} /> : <div className="messages-off"><h1>Sales</h1><p>Buying on Katondo opens soon.</p></div>}
       </main>
       <BottomNav active="account" />
     </>

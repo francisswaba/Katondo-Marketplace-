@@ -12,6 +12,8 @@ import ConversationReportsPanel from './ConversationReportsPanel';
 import SupportQueuePanel from './SupportQueuePanel';
 import StaffAccessPanel from './StaffAccessPanel';
 import OrdersPanel from './OrdersPanel';
+import AuctionsPanel from './AuctionsPanel';
+import PaymentsPanel from './PaymentsPanel';
 
 type Capabilities = {
   accessWorkspace: boolean;
@@ -30,6 +32,10 @@ type Capabilities = {
   handleMessageReports?: boolean;
   viewSupportCases?: boolean;
   handleSupportCases?: boolean;
+  viewAuctions?: boolean;
+  manageAuctions?: boolean;
+  viewPayments?: boolean;
+  managePayments?: boolean;
 };
 
 type StaffSession = {
@@ -379,6 +385,8 @@ export default function AdminWorkspaceClient() {
                 : <button type="button" disabled={saving === `review-${application.id}`} onClick={() => reviewApplication(application.id, 'in_review')}>Move to review</button>}<button className="danger-button" type="button" disabled={saving === `review-${application.id}`} onClick={() => reviewApplication(application.id, 'rejected')}>Decline</button></div></div>}</article>)}{applications.length === 0 && <div className="admin-empty">No seller applications are waiting for action.</div>}</div></section>}
 
       {session.capabilities.viewSupportCases && <OrdersPanel token={user.access_token} />}
+      {session.capabilities.viewAuctions && <AuctionsPanel token={user.access_token} canManage={Boolean(session.capabilities.manageAuctions)} />}
+      {session.capabilities.viewPayments && <PaymentsPanel token={user.access_token} canManage={Boolean(session.capabilities.managePayments)} />}
       {session.capabilities.viewSupportCases && <SupportQueuePanel token={user.access_token} canHandle={Boolean(session.capabilities.handleSupportCases)} />}
 
       {session.capabilities.handleMessageReports && <ConversationReportsPanel token={user.access_token} />}
