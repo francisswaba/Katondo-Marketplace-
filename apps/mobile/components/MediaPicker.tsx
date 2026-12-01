@@ -75,10 +75,10 @@ export default function MediaPicker({ items, onChange, disabledReason }: { items
                   {index === 0 && item.type === 'image' && item.state === 'ready' && <Text style={{ position: 'absolute', left: 6, top: 6, backgroundColor: theme.ink, color: theme.paper, fontSize: 11, fontWeight: '700', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, overflow: 'hidden' }}>Cover</Text>}
                 </View>
                 {item.state === 'uploading' && <P muted small>Uploading…</P>}
-                {item.state === 'error' && <Text style={{ color: '#b42318', fontSize: 12 }}>{item.error}</Text>}
+                {item.state === 'error' && <Text style={{ color: theme.danger, fontSize: 12 }}>{item.error}</Text>}
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                   {index > 0 && item.type === 'image' && item.state === 'ready' && <Pressable accessibilityRole="button" accessibilityLabel={`Make photo ${index + 1} the cover`} onPress={() => makeCover(item)} hitSlop={6}><Text style={{ color: theme.brand, fontSize: 13, fontWeight: '600', paddingVertical: 4 }}>Cover</Text></Pressable>}
-                  {item.state !== 'uploading' && <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${item.type === 'video' ? 'video' : `photo ${index + 1}`}`} onPress={() => remove(item)} hitSlop={6}><Text style={{ color: '#b42318', fontSize: 13, fontWeight: '600', paddingVertical: 4 }}>Remove</Text></Pressable>}
+                  {item.state !== 'uploading' && <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${item.type === 'video' ? 'video' : `photo ${index + 1}`}`} onPress={() => remove(item)} hitSlop={6}><Text style={{ color: theme.danger, fontSize: 13, fontWeight: '600', paddingVertical: 4 }}>Remove</Text></Pressable>}
                 </View>
               </View>
             ))}

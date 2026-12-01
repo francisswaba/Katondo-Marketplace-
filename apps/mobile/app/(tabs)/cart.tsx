@@ -51,13 +51,13 @@ export default function CartScreen() {
               <H2><Text onPress={() => go(`/shop/${seller.sellerId}`)}>{seller.sellerName}</Text></H2>
               <P muted small>{seller.delivery ? `Collect, or delivery to ${seller.delivery.area} for ${money(seller.delivery.feeMinor, cart.currency)}` : 'Collection only'}</P>
               {seller.items.map((item) => (
-                <Card key={item.listingId} style={item.problem ? { borderColor: '#b42318' } : undefined}>
+                <Card key={item.listingId} style={item.problem ? { borderColor: theme.danger } : undefined}>
                   <Row style={{ alignItems: 'flex-start' }}>
                     <Thumb uri={item.imageUrl} letter={item.title} theme={theme} />
                     <View style={{ flex: 1, gap: 2 }}>
                       <Text style={{ color: theme.ink, fontSize: 15, fontWeight: '700' }} onPress={() => go(`/listing/${item.listingId}`)}>{item.title}</Text>
                       <P muted small>{money(item.priceMinor, item.currency)} each</P>
-                      {item.problem && <Text style={{ color: '#b42318', fontSize: 13, fontWeight: '700' }}>{item.problem}</Text>}
+                      {item.problem && <Text style={{ color: theme.danger, fontSize: 13, fontWeight: '700' }}>{item.problem}</Text>}
                     </View>
                     <Text style={{ color: theme.ink, fontSize: 15, fontWeight: '800' }}>{money(item.priceMinor * item.quantity, item.currency)}</Text>
                   </Row>

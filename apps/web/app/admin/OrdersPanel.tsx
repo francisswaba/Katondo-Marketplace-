@@ -34,7 +34,7 @@ export default function OrdersPanel({ token }: { token: string }) {
           <li key={order.id}>
             <div>
               <strong>{order.reference}: {order.title}</strong>
-              <p>{order.sellerName} → {order.buyerName ?? 'buyer'}{order.buyerEmail ? ` (${order.buyerEmail})` : ''}</p>
+              <p>{order.sellerName} to {order.buyerName ?? 'buyer'}{order.buyerEmail ? ` (${order.buyerEmail})` : ''}</p>
               <small>{statusLabels[order.status] ?? order.status} · {money(order.totalMinor, order.currency)} · {shortDate(order.createdAt)}</small>
             </div>
           </li>

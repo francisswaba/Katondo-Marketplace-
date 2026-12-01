@@ -13,8 +13,8 @@ export const typePalette: Record<ProductType, [string, string]> = {
   agriculture: ['#5E7A31', '#E1EBC2'], handmade: ['#6E3326', '#E8A97F'], services: ['#36437F', '#C7CEF4'], general: ['#2B3832', '#A7B7AE'],
 };
 
-export const light = { paper: '#f4f7f5', surface: '#ffffff', ink: '#0f1a15', muted: '#5b6962', line: '#dde4e0', brand: '#0d7a55', brandPale: '#dcf1e6', live: '#f2631c', livePale: '#fff0e6' };
-export const dark = { paper: '#08130e', surface: '#0f1f18', ink: '#e9f2ed', muted: '#95a79e', line: '#1f3329', brand: '#2fbf87', brandPale: '#12382a', live: '#f2631c', livePale: '#3a1f10' };
+export const light = { paper: '#f4f7f5', surface: '#ffffff', ink: '#0f1a15', muted: '#5b6962', line: '#dde4e0', brand: '#0d7a55', brandPale: '#dcf1e6', live: '#f2631c', livePale: '#fff0e6', danger: '#b42318' };
+export const dark = { paper: '#08130e', surface: '#0f1f18', ink: '#e9f2ed', muted: '#95a79e', line: '#1f3329', brand: '#2fbf87', brandPale: '#12382a', live: '#f2631c', livePale: '#3a1f10', danger: '#ff8a7a' };
 export type Theme = typeof light;
 export const rounded = Platform.select({ ios: 'ui-rounded', default: undefined });
 

@@ -33,7 +33,7 @@ export function Button({ label, onPress, kind = 'primary', disabled, busy, style
   if (kind === 'text' || kind === 'dangerText') {
     return (
       <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityState={{ disabled: off }} disabled={off} onPress={onPress} hitSlop={10} style={[{ paddingVertical: 8, opacity: off ? 0.45 : 1 }, style]}>
-        <Text style={{ color: kind === 'dangerText' ? '#b42318' : theme.brand, fontSize: 15, fontWeight: '600' }}>{label}</Text>
+        <Text style={{ color: kind === 'dangerText' ? theme.danger : theme.brand, fontSize: 15, fontWeight: '600' }}>{label}</Text>
       </Pressable>
     );
   }

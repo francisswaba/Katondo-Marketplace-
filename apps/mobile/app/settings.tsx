@@ -59,7 +59,7 @@ export default function SettingsScreen() {
       <H1>Settings</H1>
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
       {data.account.status === 'pending_deletion' && (
-        <Card style={{ borderColor: '#b42318' }}>
+        <Card style={{ borderColor: theme.danger }}>
           <P style={{ fontWeight: '800' }}>Your account is closing</P>
           <P small muted style={{ marginTop: 4 }}>Your profile, shop and listings are hidden. On {data.account.deletionDueAt ? new Date(data.account.deletionDueAt).toLocaleDateString('en-ZM', { day: 'numeric', month: 'long', year: 'numeric' }) : 'the closing date'} Katondo permanently removes your details. Until then you can change your mind.</P>
           <Button label="Restore my account" busy={saving} onPress={() => void account('restore')} style={{ marginTop: 12 }} />
