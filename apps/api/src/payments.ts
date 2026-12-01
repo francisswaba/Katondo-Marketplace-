@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import express, { type Router } from 'express';
 import type { Pool, PoolClient } from 'pg';
 import { requireAnyRole, type AuthenticatedRequest } from './access.js';
@@ -8,7 +8,7 @@ import { findPlatformUserId } from './identity.js';
 import { getMarketConfiguration } from './market.js';
 
 /**
- * Paying through Katondo (PAYMENTS_ENABLED=true), by mobile money through pawaPay.
+ * Paying through Katondo (PAYMENTS_ENABLED=true), by mobile money through Lenco (or pawaPay).
  *
  * A buyer pays once for a whole checkout (one deposit); each order in it waits as "awaiting_payment"
  * until the payment completes, then goes to the seller as usual. Katondo holds the money until the
@@ -19,11 +19,15 @@ import { getMarketConfiguration } from './market.js';
  * can see them. Callbacks are never trusted on their own: on any callback the server asks pawaPay
  * for the payment's real status.
  *
- * Variables: PAYMENTS_ENABLED, PAYOUTS_ENABLED, PAWAPAY_API_TOKEN (secret), PAWAPAY_ENV (sandbox |
- * production), PAYMENTS_COMMISSION_PERCENT (default 0), PAYMENT_WINDOW_MINUTES (default 120).
+ * Variables: PAYMENTS_ENABLED, PAYOUTS_ENABLED, PAYMENTS_PROVIDER (lenco | pawapay), LENCO_API_TOKEN (secret),
+ * LENCO_ACCOUNT_ID (the Lenco account payouts and refunds are paid from), LENCO_BASE_URL (sandbox only),
+ * PAWAPAY_API_TOKEN (secret), PAWAPAY_ENV (sandbox | production), PAYMENTS_COMMISSION_PERCENT (default 0), PAYMENT_WINDOW_MINUTES (default 120).
  */
 
-export const paymentsEnabled = () => process.env.PAYMENTS_ENABLED === 'true' && Boolean(process.env.PAWAPAY_API_TOKEN);
+/** Which payment company new payments go through: Lenco (default when its token is set) or pawaPay. */
+export const activeProvider = (): 'lenco' | 'pawapay' => (process.env.PAYMENTS_PROVIDER === 'pawapay' || (!process.env.LENCO_API_TOKEN && process.env.PAWAPAY_API_TOKEN) ? 'pawapay' : 'lenco');
+const providerReady = (name: 'lenco' | 'pawapay') => (name === 'lenco' ? Boolean(process.env.LENCO_API_TOKEN && process.env.LENCO_ACCOUNT_ID) : Boolean(process.env.PAWAPAY_API_TOKEN));
+export const paymentsEnabled = () => process.env.PAYMENTS_ENABLED === 'true' && providerReady(activeProvider());
 export const payoutsEnabled = () => paymentsEnabled() && process.env.PAYOUTS_ENABLED === 'true';
 const market = getMarketConfiguration();
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -83,6 +87,114 @@ const friendlyFailure = (code?: string) => ({
   INVALID_PHONE_NUMBER: 'That phone number doesn’t look right for this network.',
 }[code ?? ''] ?? 'The payment didn’t go through.');
 
+/* ---------- Lenco ---------- */
+
+function lencoBase() {
+  return (process.env.LENCO_BASE_URL || 'https://api.lenco.co/access/v2').replace(/\/$/, '');
+}
+async function lenco<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<{ status: number; data: T | null; message: string | null }> {
+  const response = await fetch(`${lencoBase()}${path}`, {
+    method,
+    headers: { Authorization: `Bearer ${process.env.LENCO_API_TOKEN}`, 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(20_000),
+  });
+  const payload = await response.json().catch(() => null) as { status?: boolean; message?: string; data?: T } | null;
+  return { status: response.status, data: payload?.data ?? null, message: payload?.message ?? null };
+}
+type LencoItem = { status?: string; reasonForFailure?: string | null };
+/** Lenco wants local numbers: 0971234567. */
+const localPhone = (phone: string) => `0${phone.replace(/^260/, '')}`;
+
+/** Lenco signs webhooks with HMAC-SHA512, keyed with the SHA-256 (hex) of the API token. */
+export function lencoSignatureValid(rawBody: string, signature: string | undefined) {
+  if (!signature || !process.env.LENCO_API_TOKEN) return false;
+  const key = createHash('sha256').update(process.env.LENCO_API_TOKEN).digest('hex');
+  const expected = createHmac('sha512', key).update(rawBody).digest('hex');
+  const a = Buffer.from(expected); const b = Buffer.from(signature.trim());
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/* ---------- One face for both payment companies ---------- */
+
+type Outcome = { state: 'pending' | 'succeeded' | 'failed' | 'not_found'; reason?: string };
+
+async function startCollection(provider: string, input: { id: string; amountMinor: number; currency: string; phone: string; network: Network; reference: string; checkoutId: string }): Promise<Outcome> {
+  if (provider === 'lenco') {
+    const { status, data, message } = await lenco<LencoItem>('POST', '/collections/mobile-money', {
+      amount: input.amountMinor / 100, reference: input.id, phone: localPhone(input.phone), operator: input.network, country: 'zm', bearer: 'merchant',
+    });
+    if (data?.status === 'failed') return { state: 'failed', reason: data.reasonForFailure || 'The mobile money network didn’t accept the payment.' };
+    if (data?.status === 'successful') return { state: 'succeeded' };
+    if (data) return { state: 'pending' };
+    if (status >= 400 && status < 500) return { state: 'failed', reason: message || 'The payment couldn’t be started.' };
+    return { state: 'pending' };
+  }
+  const { status, data } = await pawapay<Initiation>('POST', '/v2/deposits', {
+    depositId: input.id, amount: amountText(input.amountMinor), currency: input.currency,
+    payer: { type: 'MMO', accountDetails: { phoneNumber: input.phone, provider: networks[input.network] } },
+    clientReferenceId: input.reference, customerMessage: 'Katondo order', metadata: [{ checkoutId: input.checkoutId }],
+  });
+  if (data?.status === 'REJECTED') return { state: 'failed', reason: friendlyFailure(data.failureReason?.failureCode) };
+  if (!data?.status && status >= 400 && status < 500) return { state: 'failed', reason: 'The payment couldn’t be started.' };
+  return { state: 'pending' };
+}
+
+async function collectionStatus(provider: string, id: string): Promise<Outcome> {
+  if (provider === 'lenco') {
+    const { status, data } = await lenco<LencoItem>('GET', `/collections/status/${encodeURIComponent(id)}`);
+    if (status === 404) return { state: 'not_found' };
+    if (data?.status === 'successful') return { state: 'succeeded' };
+    if (data?.status === 'failed') return { state: 'failed', reason: data.reasonForFailure || 'The payment didn’t go through.' };
+    return { state: 'pending' };
+  }
+  const { data } = await pawapay<Lookup>('GET', `/v2/deposits/${id}`);
+  if (data?.status === 'NOT_FOUND') return { state: 'not_found' };
+  if (data?.data?.status === 'COMPLETED') return { state: 'succeeded' };
+  if (data?.data?.status === 'FAILED') return { state: 'failed', reason: friendlyFailure(data.data.failureReason?.failureCode) };
+  return { state: 'pending' };
+}
+
+/** Sends money out: a payout to a seller, or a refund to a buyer. Lenco has no refund call, so refunds go to the number the buyer paid from. */
+async function startTransfer(provider: string, kind: 'payout' | 'refund', input: { id: string; amountMinor: number; currency: string; phone: string; network: Network; reference: string; depositId?: string }): Promise<Outcome> {
+  if (provider === 'lenco') {
+    const { status, data, message } = await lenco<LencoItem>('POST', '/transfers/mobile-money', {
+      accountId: process.env.LENCO_ACCOUNT_ID, amount: input.amountMinor / 100, reference: input.id,
+      narration: kind === 'refund' ? `Katondo refund ${input.reference}` : `Katondo sale ${input.reference}`,
+      phone: localPhone(input.phone), operator: input.network, country: 'zm',
+    });
+    if (data?.status === 'failed') return { state: 'failed', reason: data.reasonForFailure || 'The transfer failed.' };
+    if (data?.status === 'successful') return { state: 'succeeded' };
+    if (data) return { state: 'pending' };
+    if (status >= 400 && status < 500) return { state: 'failed', reason: message || 'Lenco refused the transfer.' };
+    return { state: 'pending' };
+  }
+  const { data } = kind === 'refund'
+    ? await pawapay<Initiation>('POST', '/v2/refunds', { refundId: input.id, depositId: input.depositId, amount: amountText(input.amountMinor), currency: input.currency })
+    : await pawapay<Initiation>('POST', '/v2/payouts', {
+      payoutId: input.id, amount: amountText(input.amountMinor), currency: input.currency,
+      recipient: { type: 'MMO', accountDetails: { phoneNumber: input.phone, provider: networks[input.network] } },
+      clientReferenceId: input.reference, customerMessage: 'Katondo sale',
+    });
+  if (data?.status === 'REJECTED') return { state: 'failed', reason: data.failureReason?.failureMessage ?? 'Rejected' };
+  return { state: 'pending' };
+}
+
+async function transferStatus(provider: string, kind: 'payout' | 'refund', id: string): Promise<Outcome> {
+  if (provider === 'lenco') {
+    const { status, data } = await lenco<LencoItem>('GET', `/transfers/status/${encodeURIComponent(id)}`);
+    if (status === 404) return { state: 'not_found' };
+    if (data?.status === 'successful') return { state: 'succeeded' };
+    if (data?.status === 'failed') return { state: 'failed', reason: data.reasonForFailure || 'The transfer failed.' };
+    return { state: 'pending' };
+  }
+  const { data } = await pawapay<Lookup>('GET', kind === 'refund' ? `/v2/refunds/${id}` : `/v2/payouts/${id}`);
+  if (data?.status === 'NOT_FOUND') return { state: 'not_found' };
+  if (data?.data?.status === 'COMPLETED') return { state: 'succeeded' };
+  if (data?.data?.status === 'FAILED') return { state: 'failed', reason: data.data.failureReason?.failureMessage ?? 'Failed' };
+  return { state: 'pending' };
+}
+
 /* ---------- Payment outcomes ---------- */
 
 async function ordersInCheckout(database: Database, checkoutId: string) {
@@ -135,19 +247,18 @@ async function paymentFailed(pool: Pool, paymentId: string, reason: string) {
   if (first) await queueEmail(pool, { to: first.buyer_email, userId: first.buyer_user_id, template: 'payment_failed', params: { reference: first.reference, orderId: first.id, amount: money(Number(payment.amount_minor), String(payment.currency).trim()), reason, name: first.buyer_display_name } });
 }
 
-/** Asks pawaPay where a payment stands and records the answer. */
+/** Asks the payment company where a payment stands and records the answer. */
 export async function refreshPayment(pool: Pool, paymentId: string) {
-  const payment = (await pool.query(`SELECT id, status, created_at FROM payment_records WHERE id = $1 AND provider = 'pawapay'`, [paymentId])).rows[0];
+  const payment = (await pool.query(`SELECT id, status, provider, created_at FROM payment_records WHERE id = $1 AND provider IN ('pawapay', 'lenco')`, [paymentId])).rows[0];
   if (!payment || payment.status !== 'pending') return payment?.status as string | undefined;
   await pool.query(`UPDATE payment_records SET checked_at = NOW() WHERE id = $1`, [paymentId]);
-  const { data } = await pawapay<Lookup>('GET', `/v2/deposits/${paymentId}`);
-  if (data?.status === 'NOT_FOUND') {
+  const result = await collectionStatus(payment.provider, paymentId);
+  if (result.state === 'not_found') {
     if (Date.now() - new Date(payment.created_at).getTime() > 2 * 60_000) await paymentFailed(pool, paymentId, 'The payment never reached the mobile money network.');
     return 'pending';
   }
-  const state = data?.data?.status;
-  if (state === 'COMPLETED') { await paymentSucceeded(pool, paymentId); return 'succeeded'; }
-  if (state === 'FAILED') { await paymentFailed(pool, paymentId, friendlyFailure(data?.data?.failureReason?.failureCode)); return 'failed'; }
+  if (result.state === 'succeeded') { await paymentSucceeded(pool, paymentId); return 'succeeded'; }
+  if (result.state === 'failed') { await paymentFailed(pool, paymentId, result.reason ?? 'The payment didn’t go through.'); return 'failed'; }
   return 'pending';
 }
 
@@ -156,12 +267,12 @@ export async function refreshPayment(pool: Pool, paymentId: string) {
 /** Refunds what's left of an order's payment (or `amountMinor` of it). Never refunds more than was paid. */
 export async function refundOrder(pool: Pool, orderId: string, reason: string, staffUserId: string | null, amountMinor?: number) {
   const client = await pool.connect();
-  let refund: { id: string; amount: number; paymentId: string; currency: string } | null = null;
+  let refund: { id: string; amount: number; paymentId: string; currency: string; provider: string; phone: string; network: Network; reference: string } | null = null;
   try {
     await client.query('BEGIN');
-    const order = (await client.query(`SELECT id, checkout_id, total_minor, refunded_minor, currency, payment_status FROM orders WHERE id = $1 AND payment_method = 'katondo' FOR UPDATE`, [orderId])).rows[0];
+    const order = (await client.query(`SELECT id, reference, checkout_id, total_minor, refunded_minor, currency, payment_status FROM orders WHERE id = $1 AND payment_method = 'katondo' FOR UPDATE`, [orderId])).rows[0];
     if (!order || !['paid', 'partly_refunded'].includes(order.payment_status)) { await client.query('ROLLBACK'); return { error: 'This order wasn’t paid through Katondo, or is already refunded.' }; }
-    const payment = (await client.query(`SELECT id, amount_minor, refunded_minor FROM payment_records WHERE checkout_id = $1 AND status IN ('succeeded', 'partially_refunded') FOR UPDATE`, [order.checkout_id])).rows[0];
+    const payment = (await client.query(`SELECT id, provider, payer_phone, network, amount_minor, refunded_minor FROM payment_records WHERE checkout_id = $1 AND status IN ('succeeded', 'partially_refunded') FOR UPDATE`, [order.checkout_id])).rows[0];
     if (!payment) { await client.query('ROLLBACK'); return { error: 'No completed payment was found for this order.' }; }
     const left = Number(order.total_minor) - Number(order.refunded_minor);
     const amount = amountMinor === undefined ? left : Math.round(amountMinor);
@@ -175,32 +286,32 @@ export async function refundOrder(pool: Pool, orderId: string, reason: string, s
     await client.query(`UPDATE payment_records SET refunded_minor = refunded_minor + $2, status = CASE WHEN refunded_minor + $2 >= amount_minor THEN 'refunded' ELSE 'partially_refunded' END, updated_at = NOW() WHERE id = $1`, [payment.id, amount]);
     await client.query(`UPDATE payout_records SET status = 'cancelled', hold_reason = 'Refunded to the buyer', updated_at = NOW() WHERE order_id = $1 AND status IN ('queued', 'on_hold', 'failed')`, [orderId]);
     await client.query('COMMIT');
-    refund = { id, amount, paymentId: payment.id, currency: String(order.currency).trim() };
+    refund = { id, amount, paymentId: payment.id, currency: String(order.currency).trim(), provider: payment.provider, phone: payment.payer_phone, network: payment.network, reference: order.reference };
   } catch (error) {
     await client.query('ROLLBACK').catch(() => undefined);
     throw error;
   } finally {
     client.release();
   }
-  const { data } = await pawapay<Initiation>('POST', '/v2/refunds', { refundId: refund.id, depositId: refund.paymentId, amount: amountText(refund.amount), currency: refund.currency }).catch(() => ({ data: null as Initiation | null }));
-  if (data?.status === 'REJECTED') await pool.query(`UPDATE refund_records SET status = 'failed', failure_reason = $2 WHERE id = $1`, [refund.id, data.failureReason?.failureMessage ?? 'Rejected']);
+  const started = await startTransfer(refund.provider, 'refund', { id: refund.id, amountMinor: refund.amount, currency: refund.currency, phone: refund.phone, network: refund.network, reference: refund.reference, depositId: refund.paymentId }).catch(() => ({ state: 'pending' } as Outcome));
+  if (started.state === 'failed') await pool.query(`UPDATE refund_records SET status = 'failed', failure_reason = $2 WHERE id = $1`, [refund.id, started.reason ?? 'Rejected']);
+  if (started.state === 'succeeded') await refreshRefund(pool, refund.id).catch(() => undefined);
   return { ok: true, refundId: refund.id, amountMinor: refund.amount };
 }
 
 async function refreshRefund(pool: Pool, refundId: string) {
   const refund = (await pool.query(`
-    SELECT r.id, r.amount_minor, r.currency, r.order_id, r.status, p.network, p.payer_phone, o.reference, o.buyer_user_id, o.buyer_display_name, u.email
+    SELECT r.id, r.amount_minor, r.currency, r.order_id, r.status, p.provider, p.network, p.payer_phone, o.reference, o.buyer_user_id, o.buyer_display_name, u.email
     FROM refund_records r JOIN payment_records p ON p.id = r.payment_id LEFT JOIN orders o ON o.id = r.order_id LEFT JOIN users u ON u.id = o.buyer_user_id
     WHERE r.id = $1
   `, [refundId])).rows[0];
   if (!refund || refund.status !== 'submitted') return;
-  const { data } = await pawapay<Lookup>('GET', `/v2/refunds/${refundId}`);
-  const state = data?.data?.status;
-  if (state === 'COMPLETED') {
+  const result = await transferStatus(refund.provider, 'refund', refundId);
+  if (result.state === 'succeeded') {
     await pool.query(`UPDATE refund_records SET status = 'completed', completed_at = NOW() WHERE id = $1`, [refundId]);
     await queueEmail(pool, { to: refund.email, userId: refund.buyer_user_id, template: 'refund_sent', params: { reference: refund.reference, orderId: refund.order_id, amount: money(Number(refund.amount_minor), String(refund.currency).trim()), destination: `${networkNames[refund.network as Network] ?? 'mobile money'} ${masked(refund.payer_phone)}`, name: refund.buyer_display_name } });
-  } else if (state === 'FAILED') {
-    await pool.query(`UPDATE refund_records SET status = 'failed', failure_reason = $2 WHERE id = $1`, [refundId, data?.data?.failureReason?.failureMessage ?? 'Failed']);
+  } else if (result.state === 'failed') {
+    await pool.query(`UPDATE refund_records SET status = 'failed', failure_reason = $2 WHERE id = $1`, [refundId, result.reason ?? 'Failed']);
   }
 }
 
@@ -230,8 +341,8 @@ async function queuePayouts(pool: Pool) {
     const hold = !order.payout_phone ? 'The seller hasn’t added a mobile money number for payouts.' : !payoutsEnabled() ? 'Payouts are switched off until the owner turns them on.' : null;
     await pool.query(`
       INSERT INTO payout_records (seller_id, order_reference, order_id, provider, status, amount_minor, gross_minor, commission_minor, currency, country_code, network, payee_phone, hold_reason, eligible_at)
-      VALUES ($1, $2, $3, 'pawapay', $4, $5, $6, $7, $8, $9, $10, $11, $12, NOW()) ON CONFLICT DO NOTHING
-    `, [order.seller_id, order.reference, order.id, hold ? 'on_hold' : 'queued', net, gross, commission, order.currency, market.countryCode, order.payout_network, order.payout_phone, hold]);
+      VALUES ($1, $2, $3, $13, $4, $5, $6, $7, $8, $9, $10, $11, $12, NOW()) ON CONFLICT DO NOTHING
+    `, [order.seller_id, order.reference, order.id, hold ? 'on_hold' : 'queued', net, gross, commission, order.currency, market.countryCode, order.payout_network, order.payout_phone, hold, activeProvider()]);
   }
 }
 
@@ -241,35 +352,33 @@ export async function submitPayout(pool: Pool, payoutId: string) {
     UPDATE payout_records p SET status = 'submitted', attempts = attempts + 1, submitted_at = NOW(), updated_at = NOW(),
       network = s.payout_network, payee_phone = s.payout_phone, hold_reason = NULL
     FROM sellers s WHERE p.id = $1 AND s.id = p.seller_id AND p.status IN ('queued', 'on_hold', 'failed') AND s.payout_phone IS NOT NULL AND p.amount_minor > 0
-    RETURNING p.id, p.amount_minor, p.currency, p.network, p.payee_phone, p.order_reference
+    RETURNING p.id, p.provider, p.amount_minor, p.currency, p.network, p.payee_phone, p.order_reference
   `, [payoutId])).rows[0];
   if (!payout) return { error: 'This payout can’t be sent: check the seller’s payout number.' };
-  const { data } = await pawapay<Initiation>('POST', '/v2/payouts', {
-    payoutId: payout.id, amount: amountText(Number(payout.amount_minor)), currency: String(payout.currency).trim(),
-    recipient: { type: 'MMO', accountDetails: { phoneNumber: payout.payee_phone, provider: networks[payout.network as Network] } },
-    clientReferenceId: payout.order_reference, customerMessage: 'Katondo sale',
-  }).catch(() => ({ data: null as Initiation | null }));
-  if (data?.status === 'REJECTED') {
-    await pool.query(`UPDATE payout_records SET status = 'failed', failure_reason = $2, updated_at = NOW() WHERE id = $1`, [payout.id, data.failureReason?.failureMessage ?? 'Rejected']);
-    return { error: data.failureReason?.failureMessage ?? 'pawaPay rejected the payout.' };
+  const started = await startTransfer(payout.provider, 'payout', { id: payout.id, amountMinor: Number(payout.amount_minor), currency: String(payout.currency).trim(), phone: payout.payee_phone, network: payout.network as Network, reference: payout.order_reference }).catch(() => ({ state: 'pending' } as Outcome));
+  if (started.state === 'failed') {
+    await pool.query(`UPDATE payout_records SET status = 'failed', failure_reason = $2, updated_at = NOW() WHERE id = $1`, [payout.id, started.reason ?? 'Rejected']);
+    return { error: started.reason ?? 'The payment company rejected the payout.' };
   }
+  if (started.state === 'succeeded') await refreshPayout(pool, payout.id).catch(() => undefined);
   return { ok: true };
 }
 
 async function refreshPayout(pool: Pool, payoutId: string) {
-  const { data } = await pawapay<Lookup>('GET', `/v2/payouts/${payoutId}`);
-  const state = data?.data?.status;
-  if (state === 'COMPLETED') {
+  const row = (await pool.query(`SELECT provider FROM payout_records WHERE id = $1`, [payoutId])).rows[0];
+  if (!row) return;
+  const result = await transferStatus(row.provider, 'payout', payoutId);
+  if (result.state === 'succeeded') {
     const paid = (await pool.query(`
       UPDATE payout_records p SET status = 'paid', paid_at = NOW(), updated_at = NOW() FROM sellers s, users u
       WHERE p.id = $1 AND p.status = 'submitted' AND s.id = p.seller_id AND u.id = s.user_id
       RETURNING p.amount_minor, p.commission_minor, p.currency, p.network, p.payee_phone, p.order_reference, p.order_id, s.display_name, s.user_id, u.email
     `, [payoutId])).rows[0];
     if (paid) await queueEmail(pool, { to: paid.email, userId: paid.user_id, template: 'payout_sent', params: { reference: paid.order_reference, orderId: paid.order_id, amount: money(Number(paid.amount_minor), String(paid.currency).trim()), commission: money(Number(paid.commission_minor), String(paid.currency).trim()), destination: `${networkNames[paid.network as Network] ?? 'mobile money'} ${masked(paid.payee_phone)}`, name: paid.display_name } });
-  } else if (state === 'FAILED') {
-    await pool.query(`UPDATE payout_records SET status = 'failed', failure_reason = $2, updated_at = NOW() WHERE id = $1 AND status = 'submitted'`, [payoutId, data?.data?.failureReason?.failureMessage ?? 'Failed']);
-  } else if (data?.status === 'NOT_FOUND') {
-    await pool.query(`UPDATE payout_records SET status = 'failed', failure_reason = 'Never reached pawaPay', updated_at = NOW() WHERE id = $1 AND status = 'submitted' AND submitted_at < NOW() - INTERVAL '10 minutes'`, [payoutId]);
+  } else if (result.state === 'failed') {
+    await pool.query(`UPDATE payout_records SET status = 'failed', failure_reason = $2, updated_at = NOW() WHERE id = $1 AND status = 'submitted'`, [payoutId, result.reason ?? 'Failed']);
+  } else if (result.state === 'not_found') {
+    await pool.query(`UPDATE payout_records SET status = 'failed', failure_reason = 'Never reached the payment company', updated_at = NOW() WHERE id = $1 AND status = 'submitted' AND submitted_at < NOW() - INTERVAL '10 minutes'`, [payoutId]);
   }
 }
 
@@ -288,7 +397,7 @@ export async function runPaymentJobs(pool: Pool) {
     await pool.query(`UPDATE listings l SET quantity = l.quantity + oi.quantity FROM order_items oi WHERE oi.order_id = $1 AND oi.listing_id = l.id`, [order.id]);
     await pool.query(`INSERT INTO order_events (order_id, status, actor, note) VALUES ($1, 'cancelled', 'system', 'Not paid in time')`, [order.id]);
   }
-  const pending = await pool.query(`SELECT id FROM payment_records WHERE status = 'pending' AND provider = 'pawapay' AND (checked_at IS NULL OR checked_at < NOW() - INTERVAL '20 seconds') AND created_at > NOW() - INTERVAL '2 days' LIMIT 50`);
+  const pending = await pool.query(`SELECT id FROM payment_records WHERE status = 'pending' AND provider IN ('pawapay', 'lenco') AND (checked_at IS NULL OR checked_at < NOW() - INTERVAL '20 seconds') AND created_at > NOW() - INTERVAL '2 days' LIMIT 50`);
   for (const row of pending.rows) await refreshPayment(pool, row.id).catch(() => undefined);
   const refunds = await pool.query(`SELECT id FROM refund_records WHERE status = 'submitted' AND created_at > NOW() - INTERVAL '7 days' LIMIT 50`);
   for (const row of refunds.rows) await refreshRefund(pool, row.id).catch(() => undefined);
@@ -301,7 +410,16 @@ export async function runPaymentJobs(pool: Pool) {
   }
 }
 
+/** With a Lenco key but no account chosen yet, list the account IDs in the log so the owner can pick one. IDs aren't secret. */
+async function announceLencoAccounts() {
+  if (!process.env.LENCO_API_TOKEN || process.env.LENCO_ACCOUNT_ID) return;
+  const { status, data } = await lenco<Array<{ id: string; details?: { name?: string }; currency?: string; balance?: string }>>('GET', '/accounts').catch(() => ({ status: 0, data: null }));
+  if (!Array.isArray(data)) { console.log(`Lenco: key set, but the account list couldn't be read (status ${status}). Check the key.`); return; }
+  console.log(`Lenco: set LENCO_ACCOUNT_ID to one of these accounts: ${data.map((account) => `${account.id} (${account.details?.name ?? 'account'}, ${account.currency ?? ''})`).join('; ')}`);
+}
+
 export function startPaymentJobs(pool: Pool) {
+  void announceLencoAccounts();
   let running = false;
   setInterval(() => {
     if (running || !paymentsEnabled()) return;
@@ -361,22 +479,15 @@ export function createPaymentsRouter(pool: Pool, authenticate: express.RequestHa
       const depositId = randomUUID();
       await pool.query(`
         INSERT INTO payment_records (id, order_reference, provider, status, amount_minor, currency, idempotency_key, country_code, checkout_id, user_id, network, payer_phone)
-        VALUES ($1::uuid, $2, 'pawapay', 'pending', $3, $4, $1::text, $5, $6, $7, $8, $9)
-      `, [depositId, unpaid.map((order) => order.reference).join(',').slice(0, 200), amount, currency, market.countryCode, checkoutId, userId, network, phone]);
-      const { status, data } = await pawapay<Initiation>('POST', '/v2/deposits', {
-        depositId, amount: amountText(amount), currency,
-        payer: { type: 'MMO', accountDetails: { phoneNumber: phone, provider: networks[network] } },
-        clientReferenceId: unpaid[0].reference, customerMessage: 'Katondo order',
-        metadata: [{ checkoutId }],
-      }).catch(() => ({ status: 0, data: null as Initiation | null }));
-      if (data?.status === 'REJECTED') {
-        await paymentFailed(pool, depositId, friendlyFailure(data.failureReason?.failureCode));
-        return void response.status(402).json({ error: friendlyFailure(data.failureReason?.failureCode), paymentId: depositId });
+        VALUES ($1::uuid, $2, $10, 'pending', $3, $4, $1::text, $5, $6, $7, $8, $9)
+      `, [depositId, unpaid.map((order) => order.reference).join(',').slice(0, 200), amount, currency, market.countryCode, checkoutId, userId, network, phone, activeProvider()]);
+      const started = await startCollection(activeProvider(), { id: depositId, amountMinor: amount, currency, phone, network, reference: unpaid[0].reference, checkoutId })
+        .catch(() => ({ state: 'pending' } as Outcome));
+      if (started.state === 'failed') {
+        await paymentFailed(pool, depositId, started.reason ?? 'The payment couldn’t be started.');
+        return void response.status(402).json({ error: started.reason ?? 'The payment couldn’t be started.', paymentId: depositId });
       }
-      if (!data?.status && status !== 0 && status < 500) {
-        await paymentFailed(pool, depositId, 'The payment couldn’t be started.');
-        return void response.status(502).json({ error: 'The payment couldn’t be started. Try again.' });
-      }
+      if (started.state === 'succeeded') await paymentSucceeded(pool, depositId);
       void recordActivity(pool, request, 'buyer', 'buyer.payment_started', { subjectType: 'payment', subjectId: depositId });
       response.status(202).json({ paymentId: depositId, status: 'pending', amountMinor: amount, network: networkNames[network], phone: masked(phone) });
     } catch (error) {
@@ -413,6 +524,22 @@ export function createPaymentsRouter(pool: Pool, authenticate: express.RequestHa
     if (body.depositId === id) await refreshPayment(pool, id).catch(() => undefined);
     else if (body.payoutId === id) await refreshPayout(pool, id).catch(() => undefined);
     else await refreshRefund(pool, id).catch(() => undefined);
+  });
+
+  // Lenco tells us something changed. We check its signature, then look the payment up ourselves anyway.
+  router.post('/api/payments/lenco/webhook', async (request: express.Request & { rawBody?: string }, response) => {
+    const raw = request.rawBody ?? JSON.stringify(request.body ?? {});
+    if (!lencoSignatureValid(raw, request.get('x-lenco-signature'))) return void response.status(401).json({ error: 'Bad signature.' });
+    response.status(200).json({ received: true });
+    if (!process.env.LENCO_API_TOKEN) return;
+    const event = String(request.body?.event ?? '');
+    const reference = String(request.body?.data?.reference ?? '');
+    if (!uuidPattern.test(reference)) return;
+    if (event.startsWith('collection.')) await refreshPayment(pool, reference).catch(() => undefined);
+    else if (event.startsWith('transfer.')) {
+      if ((await pool.query(`SELECT 1 FROM refund_records WHERE id = $1`, [reference])).rowCount) await refreshRefund(pool, reference).catch(() => undefined);
+      else await refreshPayout(pool, reference).catch(() => undefined);
+    }
   });
 
   /* Seller payout number */
@@ -452,12 +579,12 @@ export function createPaymentsRouter(pool: Pool, authenticate: express.RequestHa
       const payments = await pool.query(`
         SELECT p.id, p.order_reference, p.status, p.amount_minor, p.refunded_minor, p.currency, p.network, p.payer_phone, p.failure_reason, p.created_at, p.completed_at, u.email
         FROM payment_records p LEFT JOIN users u ON u.id = p.user_id
-        WHERE p.provider = 'pawapay' AND ($1 = '' OR replace(p.order_reference, '-', '') ILIKE '%' || replace($1, '-', '') || '%' OR lower(u.email) = lower($1))
+        WHERE p.provider IN ('pawapay', 'lenco') AND ($1 = '' OR replace(p.order_reference, '-', '') ILIKE '%' || replace($1, '-', '') || '%' OR lower(u.email) = lower($1))
         ORDER BY p.created_at DESC LIMIT 50
       `, [query]);
       const payouts = await pool.query(`
         SELECT p.id, p.order_reference, p.order_id, p.status, p.amount_minor, p.gross_minor, p.commission_minor, p.currency, p.network, p.payee_phone, p.hold_reason, p.failure_reason, p.created_at, p.paid_at, s.display_name
-        FROM payout_records p JOIN sellers s ON s.id = p.seller_id WHERE p.provider = 'pawapay'
+        FROM payout_records p JOIN sellers s ON s.id = p.seller_id WHERE p.provider IN ('pawapay', 'lenco')
         ORDER BY (p.status IN ('on_hold', 'failed', 'queued')) DESC, p.created_at DESC LIMIT 50
       `);
       const totals = await pool.query(`
@@ -466,7 +593,7 @@ export function createPaymentsRouter(pool: Pool, authenticate: express.RequestHa
           (SELECT COALESCE(SUM(amount_minor), 0) FROM payout_records WHERE status = 'paid')::bigint AS paid_out,
           (SELECT COALESCE(SUM(amount_minor), 0) FROM payout_records WHERE status IN ('queued', 'on_hold', 'failed', 'submitted'))::bigint AS owed,
           (SELECT COALESCE(SUM(commission_minor), 0) FROM payout_records WHERE status = 'paid')::bigint AS commission
-        FROM payment_records WHERE provider = 'pawapay'
+        FROM payment_records WHERE provider IN ('pawapay', 'lenco')
       `);
       const t = totals.rows[0];
       response.json({

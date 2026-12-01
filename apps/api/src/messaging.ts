@@ -155,7 +155,7 @@ export function createMessagingRouter(pool: Pool, authenticate: Authenticate) {
   router.get('/api/features', (_request, response) => {
     const payload: FeatureFlags = {
       reviews: reviewsEnabled(), messaging: messagingEnabled(), support: supportEnabled(), checkout: process.env.CHECKOUT_ENABLED === 'true',
-      auctions: process.env.AUCTIONS_ENABLED === 'true', live: process.env.LIVE_ENABLED === 'true' && Boolean(process.env.MUX_TOKEN_ID), push: process.env.PUSH_ENABLED === 'true', payments: process.env.PAYMENTS_ENABLED === 'true' && Boolean(process.env.PAWAPAY_API_TOKEN),
+      auctions: process.env.AUCTIONS_ENABLED === 'true', live: process.env.LIVE_ENABLED === 'true' && Boolean(process.env.MUX_TOKEN_ID), push: process.env.PUSH_ENABLED === 'true', payments: process.env.PAYMENTS_ENABLED === 'true' && Boolean(process.env.LENCO_API_TOKEN || process.env.PAWAPAY_API_TOKEN),
     };
     response.json(payload);
   });

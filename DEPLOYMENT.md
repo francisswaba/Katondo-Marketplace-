@@ -215,7 +215,11 @@ Everything below is off until its switch is set on the Railway API service. Turn
 | `PUSH_ENABLED` | `true` sends notifications to phones and browsers. The in-app notification list works either way |
 | `EXPO_ACCESS_TOKEN` | Secret, optional: only if "enhanced push security" is on in the Expo project |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Optional. Without them the server makes its own browser-push key pair once and keeps it in `server_keys` |
-| `PAYMENTS_ENABLED` | `true` lets buyers pay through Katondo by mobile money (needs `PAWAPAY_API_TOKEN`) |
+| `PAYMENTS_ENABLED` | `true` lets buyers pay through Katondo by mobile money (needs the Lenco or pawaPay key) |
+| `PAYMENTS_PROVIDER` | `lenco` (default when `LENCO_API_TOKEN` is set) or `pawapay` |
+| `LENCO_API_TOKEN` | Secret, from Lenco. Paste it into Railway yourself |
+| `LENCO_ACCOUNT_ID` | The Lenco account payouts and refunds are paid from. With the token set and this empty, the API log lists your account IDs at start-up |
+| `LENCO_BASE_URL` | Only for Lenco's test environment; defaults to `https://api.lenco.co/access/v2` |
 | `PAWAPAY_API_TOKEN` | Secret, from the pawaPay dashboard. Paste it into Railway yourself |
 | `PAWAPAY_ENV` | `sandbox` (default) or `production` |
 | `PAYMENTS_COMMISSION_PERCENT` | Katondo's commission on the items' price (default 0, at most 30) |
@@ -224,10 +228,12 @@ Everything below is off until its switch is set on the Railway API service. Turn
 | `LIVE_ENABLED` | `true` turns on live video (needs the Mux keys) |
 | `MUX_TOKEN_ID`, `MUX_TOKEN_SECRET` | Secret, from Mux → Settings → Access tokens (Mux Video: read and write) |
 
-**pawaPay setup.** In the pawaPay dashboard set the callback URL for deposits, payouts and refunds to `https://katondoapi-production.up.railway.app/api/payments/pawapay/callback`. The server never trusts a callback: it looks each payment up with pawaPay before acting. It also checks pending payments every 30 seconds, so payments complete even if callbacks fail.
+**Lenco setup.** In the Lenco dashboard set the webhook URL to `https://katondoapi-production.up.railway.app/api/payments/lenco/webhook`. Webhooks must carry Lenco's `X-Lenco-Signature` (HMAC-SHA512 keyed with the SHA-256 of the API token); the server also looks each payment up with Lenco before acting, and checks pending payments every 30 seconds. Lenco has no refund call, so refunds are sent as a transfer back to the number the buyer paid from. Keep enough money in the Lenco account for payouts and refunds.
+
+**pawaPay setup (alternative).** In the pawaPay dashboard set the callback URL for deposits, payouts and refunds to `https://katondoapi-production.up.railway.app/api/payments/pawapay/callback`. The server never trusts a callback: it looks each payment up with pawaPay before acting. It also checks pending payments every 30 seconds, so payments complete even if callbacks fail.
 
 **Money flow.** One payment per checkout. Orders wait as "Waiting for payment" and reach the seller only once paid. Katondo holds the money until the buyer marks the order received (or 5 days after hand-over with no open complaint), then pays the seller less commission. Cancelling a paid order refunds it automatically. A refund after the seller has been paid needs the money recovered from the seller first. Never call this "escrow" in public text.
 
-**Before switching payments or live video on for the public**, the privacy notice and terms must be updated and their versions raised: name pawaPay (payments), Mux (live video), and Expo / Google / Apple (push notifications) as processors, and add terms for holding payments, refunds, commission, payouts and auctions (a winning bid is a promise to buy). Ask your lawyer whether holding buyers' money before paying sellers needs Bank of Zambia approval; keep `PAYOUTS_ENABLED` off until that's settled.
+**Before switching payments or live video on for the public**, the privacy notice and terms must be updated and their versions raised: name Lenco (payments), Mux (live video), and Expo / Google / Apple (push notifications) as processors, and add terms for holding payments, refunds, commission, payouts and auctions (a winning bid is a promise to buy). Ask your lawyer whether holding buyers' money before paying sellers needs Bank of Zambia approval; keep `PAYOUTS_ENABLED` off until that's settled.
 
 **Phone app.** Push notifications on Android need Firebase Cloud Messaging credentials uploaded to the Expo project (`npx eas credentials`), and `npx eas init` writes the Expo project ID into `app.json`, which the app uses to get push tokens.

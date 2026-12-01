@@ -50,7 +50,7 @@ app.use(cors({
     callback(null, !origin || allowedOrigins.has(origin));
   },
 }));
-app.use(express.json({ limit: '256kb' }));
+app.use(express.json({ limit: '256kb', verify: (request, _response, buffer) => { (request as express.Request & { rawBody?: string }).rawBody = buffer.toString('utf8'); } }));
 
 const issuer = process.env.AUTH_ISSUER;
 // One or more accepted audiences, comma-separated (Entra v2 tokens use the API's client ID).
