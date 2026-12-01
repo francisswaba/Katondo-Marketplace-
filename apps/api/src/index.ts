@@ -329,7 +329,7 @@ app.get('/api/market', (_request, response) => {
  * gone for good, and zero-result searches say more about what Katondo should stock
  * than any other signal available.
  */
-app.get('/api/catalogue', async (request: AuthenticatedRequest, response) => {
+app.get('/api/catalogue', optionalAuthenticate, async (request: AuthenticatedRequest, response) => {
   const requestedType = typeof request.query.type === 'string' ? request.query.type : '';
   const productType = (productTypeIds as string[]).includes(requestedType) ? requestedType : null;
   const rawQuery = typeof request.query.q === 'string' ? request.query.q.trim().slice(0, 120) : '';
@@ -364,6 +364,12 @@ app.get('/api/catalogue', async (request: AuthenticatedRequest, response) => {
       listings: listingsResult.rows.map(mapListingRow),
     };
 
+    // Resolved once and put on the principal, so both recorders know who this is.
+    // Without it a signed-in search would be recorded as anonymous, and somebody who
+    // had switched activity measurement off would still be counted.
+    if (request.user && !request.user.platformUserId) {
+      request.user.platformUserId = await findPlatformUserId(pool, request.user) ?? undefined;
+    }
     await recordActivity(pool, request, 'buyer', 'buyer.catalogue_loaded', {
       metadata: { categoryCount: result.categories.length, listingCount: result.listings.length },
     });
@@ -373,7 +379,7 @@ app.get('/api/catalogue', async (request: AuthenticatedRequest, response) => {
         resultCount: result.listings.length,
         productType,
         surface: 'api',
-        userId: request.user ? await findPlatformUserId(pool, request.user) : null,
+        userId: request.user?.platformUserId ?? null,
         sessionKey,
       });
     }

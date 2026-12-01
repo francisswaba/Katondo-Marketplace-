@@ -2,6 +2,7 @@ import { Router, type NextFunction, type Response } from 'express';
 import type { Pool } from 'pg';
 import { staffRoles, type AuthenticatedRequest } from './access.js';
 import { recordActivity } from './activity.js';
+import { forgetMeasurementChoice } from './analytics.js';
 import { ensurePlatformUser } from './identity.js';
 import { getMarketConfiguration } from './market.js';
 import { accountRestoreDays } from '@katondo/contracts';
@@ -33,6 +34,7 @@ function preferenceResponse(row: Record<string, unknown>, roles: string[]) {
     savedItemEmails: row.saved_item_emails !== false,
     pushNotifications: row.push_notifications !== false,
     auctionEmails: row.auction_emails !== false,
+    activityMeasurement: row.activity_measurement !== false,
     available: {
       buyer: roles.includes('buyer'),
       seller: isSeller(roles),
@@ -132,6 +134,11 @@ export function createAccountRouter(pool: Pool, authenticate: Authenticate) {
       }
       if (typeof request.body?.auctionEmails === 'boolean') {
         saved = (await pool.query(`UPDATE user_preferences SET auction_emails = $2 WHERE user_id = $1 RETURNING *`, [userId, request.body.auctionEmails])).rows[0];
+      }
+      if (typeof request.body?.activityMeasurement === 'boolean') {
+        saved = (await pool.query(`UPDATE user_preferences SET activity_measurement = $2 WHERE user_id = $1 RETURNING *`, [userId, request.body.activityMeasurement])).rows[0];
+        // Clear the cached answer so switching it off stops recording at once.
+        forgetMeasurementChoice(userId);
       }
       await recordActivity(pool, request, request.user!.actorType === 'staff' ? 'staff' : request.user!.actorType, 'account.preferences_updated');
       response.json({ preferences: preferenceResponse(saved, roles) });

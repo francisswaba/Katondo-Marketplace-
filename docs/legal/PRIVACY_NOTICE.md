@@ -1,6 +1,6 @@
 # Katondo Privacy Notice
 
-Version 2026-12-01. Effective 1 December 2026.
+Version 2026-12-02. Effective 2 December 2026.
 
 This notice explains what personal information Katondo collects when you use the Katondo website and app, why we collect it, who we share it with, how long we keep it, and the choices and rights you have.
 
@@ -26,7 +26,9 @@ You must be **18 or over** to create a Katondo account. We don't knowingly colle
 
 **Emails we send you.** Account, help-request and security emails always go to you. Message emails are on unless you switch them off in your account settings. We don’t track whether you open our emails. We keep a record of each email for 30 days.
 
-**Optional activity.** Only if you turn it on in your account settings: which pages and features you use, so we can improve Katondo. This is kept for 30 days. We never store your full IP address; we keep a scrambled version that can't be turned back into the address.
+**Activity measurement.** We can switch on a record of which pages and features people use, so we can see what is working on Katondo and what is not. It is off unless we have switched it on. When it is on, your activity is counted too, but **you can turn that off for your account whenever you like**, under "How Katondo uses your activity" in your settings — we stop counting yours straight away and the rest of Katondo works exactly as before. We keep these records for 30 days. We never store your full IP address; we keep a scrambled version that can't be turned back into the address. We don't use these records to build a profile of you, and we never decide anything about you or your account from them. Before you sign in we have no way of telling it is you, so browsing before sign-in is counted without a name attached to it.
+
+**Counts and summaries.** From those records and from orders, we keep counts and summaries — how many people looked at a kind of item on a given day, how many orders went to a district, how long deliveries took. These identify nobody, so we keep them for as long as they are useful. Closing your account does not change them, because you were never named in them.
 
 **Security records.** Sign-ins, staff actions and changes to accounts, so we can investigate misuse and protect your account.
 
@@ -61,7 +63,8 @@ Our database and servers are in the Netherlands (European Union). Sign-in inform
 - **Your account**: while it is open. If you close it, it is hidden straight away and you can restore it for 30 days. After that we remove your name, contact details, preferences, the text of messages you sent, and your listings. Your shop is renamed "Closed shop", and we delete your sign-in account.
 - **Orders, payments and seller verification records**: for as long as Zambian tax and company law requires, without your contact details once your account is closed.
 - **Help and complaint cases**: kept, without your contact details once your account is closed, so we can show how complaints were handled.
-- **Optional activity records**: 30 days.
+- **Activity measurement records**: 30 days.
+- **Counts and summaries that identify nobody**: kept for as long as they are useful.
 
 ## Your rights
 
@@ -70,7 +73,8 @@ You can ask us to:
 - tell you what information we hold about you and give you a copy;
 - correct information that is wrong;
 - delete your information, or stop or limit how we use it;
-- stop using it for marketing.
+- stop using it for marketing;
+- stop including your activity in our activity measurement, if you would rather tell us than use the setting yourself.
 
 Send requests through the personal-data form under **Help**, or to lukwesaswaba@outlook.com. We may need to confirm who you are first. We aim to respond within 30 days. Some information we must keep by law, and we'll tell you if that applies.
 

@@ -21,6 +21,7 @@ type Preferences = {
   savedItemEmails?: boolean;
   pushNotifications?: boolean;
   auctionEmails?: boolean;
+  activityMeasurement?: boolean;
   available: { buyer: boolean; seller: boolean; staff: boolean };
 };
 
@@ -183,6 +184,15 @@ export default function AccountSettingsClient() {
           {preferences.available.buyer && <><PreferenceRow label="Order updates" detail="Purchase, delivery, return and dispute updates." checked={preferences.orderUpdates} onChange={(value) => updatePreference('orderUpdates', value)} /><PreferenceRow label="Saved-search alerts" detail="Notifications when matching items become available." checked={preferences.savedSearchAlerts} onChange={(value) => updatePreference('savedSearchAlerts', value)} /></>}
           {preferences.available.seller && <PreferenceRow label="Seller activity" detail="Listing, order, payout and storefront notifications." checked={preferences.sellerActivityAlerts} onChange={(value) => updatePreference('sellerActivityAlerts', value)} />}
           {preferences.available.staff && <><PreferenceRow label="Operational digest" detail="Role-relevant queue and marketplace summaries." checked={preferences.staffOperationalAlerts} onChange={(value) => updatePreference('staffOperationalAlerts', value)} /><div className="setting-row locked-setting"><span><strong>Security alerts</strong><small>Mandatory alerts for sensitive staff-account activity.</small></span><b>Always on</b></div></>}
+        </div>
+        <div className="admin-section-title"><div><p className="eyebrow">Privacy</p><h2>How Katondo uses your activity</h2></div><span>Your choice</span></div>
+        <div className="preference-list">
+          <PreferenceRow
+            label="Activity measurement"
+            detail="Lets Katondo count which pages and features you use, so we can see what works and fix what doesn’t. Kept 30 days, never used to profile you or to decide anything about your account. Turn it off and we stop counting yours."
+            checked={preferences.activityMeasurement !== false}
+            onChange={(value) => updatePreference('activityMeasurement', value)}
+          />
         </div>
         <button className="primary-button button-reset" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save settings'}</button>
       </form>

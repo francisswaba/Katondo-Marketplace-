@@ -1,6 +1,7 @@
 import { createHmac, randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import type { AuthenticatedRequest } from './access.js';
+import { personAllowsMeasurement } from './analytics.js';
 
 export type ActivityCategory = 'buyer' | 'seller' | 'staff' | 'ai_agent' | 'security';
 
@@ -42,6 +43,12 @@ export async function recordActivity(
     if (!current?.[categorySetting[category]]) return;
 
     const principal = request.user;
+    // Buyer and seller activity is measurement, and each person can switch it off
+    // for themselves. Security, staff and agent records are not optional: they are
+    // how an account is protected and how misuse is investigated, and the privacy
+    // notice describes them separately for that reason.
+    if ((category === 'buyer' || category === 'seller')
+      && !(await personAllowsMeasurement(pool, principal?.platformUserId))) return;
     const technicalContext = current.collect_technical_context === true;
     const secret = process.env.ACTIVITY_IP_HASH_SECRET;
     const ipHash = technicalContext && secret

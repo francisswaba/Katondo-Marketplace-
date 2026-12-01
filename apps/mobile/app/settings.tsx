@@ -9,7 +9,7 @@ import { pushState, registerPush } from '../lib/push';
 
 type Preferences = {
   locale: string; theme: 'system' | 'light' | 'dark'; marketingEmails: boolean; marketplaceUpdates: boolean; orderUpdates: boolean; savedSearchAlerts: boolean;
-  sellerActivityAlerts: boolean; staffOperationalAlerts: boolean; messageEmails?: boolean; savedItemEmails?: boolean; pushNotifications?: boolean; auctionEmails?: boolean;
+  sellerActivityAlerts: boolean; staffOperationalAlerts: boolean; messageEmails?: boolean; savedItemEmails?: boolean; pushNotifications?: boolean; auctionEmails?: boolean; activityMeasurement?: boolean;
   available: { buyer: boolean; seller: boolean; staff: boolean };
 };
 type Payload = { account: { displayName?: string; email?: string; phone?: string; status?: string; deletionDueAt?: string | null }; preferences: Preferences };
@@ -89,6 +89,15 @@ export default function SettingsScreen() {
       <Toggle label="Offers and discovery" detail="Optional promotions, recommendations and marketplace news." value={prefs.marketingEmails} onChange={(value) => update('marketingEmails', value)} />
       {prefs.available.seller && <Toggle label="Seller activity" detail="Listing and storefront notifications." value={prefs.sellerActivityAlerts} onChange={(value) => update('sellerActivityAlerts', value)} />}
       <P muted small style={{ marginTop: 10 }}>Order emails always go out, because they tell you what’s happening with your money and items.</P>
+
+      <H2 style={{ marginTop: 28 }}>How Katondo uses your activity</H2>
+      <Toggle
+        label="Activity measurement"
+        detail="Lets Katondo count which screens and features you use, so we can see what works and fix what doesn’t. Kept 30 days, never used to profile you or to decide anything about your account. Turn it off and we stop counting yours."
+        value={prefs.activityMeasurement !== false}
+        onChange={(value) => update('activityMeasurement', value)}
+      />
+
       <Button label={saving ? 'Saving…' : 'Save settings'} busy={saving} onPress={() => void save()} style={{ marginTop: 16 }} />
 
       {data.account.status !== 'pending_deletion' && !prefs.available.staff && (

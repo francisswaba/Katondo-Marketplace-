@@ -28,7 +28,7 @@ Multi-vendor marketplace (iOS, Android, web). Launch market: **Zambia** (ZMW, en
 - `apps/api` Express API (OIDC/JWT auth boundary, roles, activity tracking, release controls).
 - `apps/mobile` Expo (iOS/Android), id `com.katondo.marketplace`. Native screens: home (`app/index.tsx`), listing (`app/listing/[id].tsx`), shop with reviews (`app/shop/[id].tsx`). Shared theme/logo/artwork/stars in `components/kit.tsx`. Browse, search, sell, account and order reviews still open the website until in-app sign-in exists.
 - `packages/contracts` shared TypeScript types. Must build before web/api.
-- `infra/postgres/migrations` 001–022 (latest: 022 analytics events and places). `infra/keycloak` scaffold (not deployed).
+- `infra/postgres/migrations` 001–023 (latest: 023 the per-person activity measurement choice). `infra/keycloak` scaffold (not deployed).
 
 ## Commands
 - `npm run typecheck`, `npm run build`
@@ -43,9 +43,9 @@ Multi-vendor marketplace (iOS, Android, web). Launch market: **Zambia** (ZMW, en
 
 ## Safety rules for working on this project
 - Feature gates change only on the owner's say-so, never to make something "work". Currently on (2026-11-30): sign-in, messaging, help, email, `CHECKOUT_ENABLED`, `REVIEWS_ENABLED`. Seller sign-up flags are on; the owner records the six release approvals in /admin.
-- Legal docs in `docs/legal` (privacy notice, terms of use, seller terms, version 2026-12-01, effective 1 Dec 2026) were written from the owner's answers on 2026-11-27 and are shown at `/privacy`, `/terms`, `/seller-terms`. The owner reports DPC registration and authorisation for storage outside Zambia. Everyone must be 18+ (Zambian law needs parental consent under 18). Signed-in customers must confirm 18+ and accept the current version (`PRIVACY_NOTICE_VERSION`) before using the API. Change a document → raise its version.
+- Legal docs in `docs/legal` (privacy notice version 2026-12-02 effective 2 Dec 2026; terms of use and seller terms version 2026-12-01) were written from the owner's answers on 2026-11-27 and are shown at `/privacy`, `/terms`, `/seller-terms`. The owner reports DPC registration and authorisation for storage outside Zambia. Everyone must be 18+ (Zambian law needs parental consent under 18). Signed-in customers must confirm 18+ and accept the current version (`PRIVACY_NOTICE_VERSION`) before using the API. Change a document → raise its version.
 - Don't call payments "escrow" until Zambian counsel / Bank of Zambia confirm.
-- Activity collection is opt-in, retention-limited, and never stores raw IPs.
+- Activity measurement needs **two** switches on: the marketplace one in /admin (`activity_collection_settings`, off by default) and the person's own (`user_preferences.activity_measurement`, on by default, in account settings). Either one off means nothing is recorded for that person. Security records are not optional and are described separately in the notice. Retention is 30 days and raw IPs are never stored.
 - AI agents use machine identities with narrow scopes and cannot approve/reject sellers.
 - Don't run `npm audit fix --force` (it downgrades Expo/React Native). Remaining advisories are documented in `SECURITY.md`.
 - Ask before committing, pushing, or changing hosting/billing.
@@ -107,4 +107,6 @@ Payments through Katondo + payouts (shortlist: Lenco/BroadPay + a second license
 - Search now runs in the API (`GET /api/catalogue?q=`), matching on normalised words so "phones" finds a phone, instead of filtering the first 120 listings in the browser. Searches are never served from the Next.js cache, or a cached answer would be a search nobody hears about. Zero-result searches are recorded as `search.zero_results`.
 - Geography: `analytics.places` holds Zambia's 10 provinces and 116 districts (2018 reorganisation). District is required for seller delivery; `orders.delivery_place_id` plus `orders.delivery_line`, with the old free-text `delivery_address` kept and **not** backfilled. `sellers.place_id` and `delivery_options.place_id` added for supply-side geography.
 - Web: `lib/analytics.ts` (sessionStorage key, batched send), `components/TrackListingView.tsx`, district `<select>` at checkout. App: `components/DistrictPicker.tsx` (filter box, no new dependency).
-- The privacy notice still needs one sentence about de-identified statistics being kept indefinitely, and a version bump. Not done: it is the owner's call.
+- Privacy notice raised to **2026-12-02** (migration 023): activity measurement is described as it actually works, with each person able to switch it off under "How Katondo uses your activity" in account settings, plus a Counts and summaries paragraph for the de-identified aggregates. **Railway still needs `PRIVACY_NOTICE_VERSION=2026-12-02`** — until it is set, /privacy shows the new notice while acceptance is still recorded against the old version.
+- `/api/catalogue` runs behind `optionalAuthenticate` so a signed-in search is attributed to the person; without it their search was recorded as anonymous and slipped past their own opt-out.
+- Processors (Lenco, Mux, Expo/Google/Apple) still need naming in the notice before payments, live video and push go public. That is a second version bump, which is cheap while the user base is small.

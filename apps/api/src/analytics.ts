@@ -65,6 +65,46 @@ export function clearAnalyticsSettingsCache() {
   settingsCache = { at: 0, row: null };
 }
 
+/**
+ * Each person's own switch, from `user_preferences.activity_measurement`.
+ *
+ * On to begin with, and it stays on until they turn it off in their account
+ * settings. Somebody who is not signed in has no account to hold a choice, so
+ * nothing here stops their browsing being counted — the marketplace-wide setting is
+ * the only gate then, and the privacy notice says so plainly rather than implying a
+ * choice that cannot exist before sign-in.
+ *
+ * Cached for a minute so a search does not cost an extra query per keystroke. The
+ * account settings handler clears the person's entry on save, so turning it off
+ * takes effect at once rather than up to a minute later.
+ */
+const measurementCache = new Map<string, { at: number; allowed: boolean }>();
+
+export async function personAllowsMeasurement(pool: Pool, userId: string | null | undefined): Promise<boolean> {
+  if (!userId) return true;
+  const cached = measurementCache.get(userId);
+  if (cached && Date.now() - cached.at < 60_000) return cached.allowed;
+  try {
+    const result = await pool.query('SELECT activity_measurement FROM user_preferences WHERE user_id = $1', [userId]);
+    const allowed = result.rows[0]?.activity_measurement !== false;
+    // A plain cap rather than a real LRU: this only exists to stop the map growing
+    // without bound, and losing the whole cache costs one query per active person.
+    if (measurementCache.size > 5000) measurementCache.clear();
+    measurementCache.set(userId, { at: Date.now(), allowed });
+    return allowed;
+  } catch (error) {
+    console.error('Activity measurement choice lookup failed', error);
+    // If the choice cannot be read, record nothing. Better to lose a measurement
+    // than to record someone who may have asked us not to.
+    return false;
+  }
+}
+
+/** Called when someone changes the setting, so it takes effect immediately. */
+export function forgetMeasurementChoice(userId: string) {
+  measurementCache.delete(userId);
+}
+
 function limitProperties(properties: Record<string, unknown> = {}) {
   const serialised = JSON.stringify(properties);
   if (serialised.length > 4096) return { truncated: true };
@@ -79,6 +119,7 @@ export async function track(pool: Pool, input: TrackInput): Promise<void> {
   try {
     const settings = await collectionSettings(pool);
     if (!settings?.[settingFor(input.name)]) return;
+    if (!(await personAllowsMeasurement(pool, input.userId))) return;
 
     await pool.query(`
       INSERT INTO analytics.events (
