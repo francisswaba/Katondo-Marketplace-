@@ -48,15 +48,17 @@ We rely on your consent, which you give when you create your account and accept 
 ## Who we share it with
 
 - **Other users**, only as needed: buyers see a seller's shop name and listings; the person you message sees your name and messages; reviews show the reviewer's first name. Buyer ratings are never public.
-- **Service providers who run Katondo for us**: Microsoft (sign-in, and sending our emails through Azure Communication Services), Railway (our servers and database), Netlify (our website), and Google or Facebook if you choose to sign in with them. When we add payment or delivery providers, we will name them here.
-- **Payment providers**, when you pay through Katondo. They process your payment details; Katondo doesn't store card numbers or mobile-money PINs.
+- **Service providers who run Katondo for us**: Microsoft (sign-in, and sending our emails through Azure Communication Services), Railway (our servers, our database, and the photos and videos people upload), Netlify (our website), and Google or Facebook if you choose to sign in with them.
+- **Mux**, when you watch or run a live sale. Mux carries the video and receives the video itself along with technical details of the connection. Bids are decided by Katondo and never by Mux.
+- **Expo, and through it Google on Android or Apple on iPhone**, if you turn on notifications on a phone or in a browser. They deliver the message to your device and receive the notification and a code identifying the device, not your account details. Turning notifications off in your settings stops this.
+- **Payment providers**, when you pay through Katondo. They process your payment details; Katondo doesn't store card numbers or mobile-money PINs. We are not taking payments through Katondo yet, and we will name the provider here before it handles any of your money.
 - **Authorities**, when the law requires it, or to protect people from fraud or harm.
 
 We don't sell your personal information.
 
 ## Where it is stored
 
-Our database and servers are in the Netherlands (European Union). Sign-in information is held by Microsoft in Europe. Our website is delivered through servers around the world. Storing information outside Zambia is authorised by the Data Protection Commissioner, and our providers protect it with encryption and access controls.
+Our database and servers are in the Netherlands (European Union). Sign-in information is held by Microsoft in Europe. Our website is delivered through servers around the world. Live video, when we run live sales, is carried by Mux, and notifications are delivered by Expo, Google and Apple; all of these are outside Zambia too. Storing information outside Zambia is authorised by the Data Protection Commissioner, and our providers protect it with encryption and access controls.
 
 ## How long we keep it
 
