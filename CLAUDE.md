@@ -28,7 +28,7 @@ Multi-vendor marketplace (iOS, Android, web). Launch market: **Zambia** (ZMW, en
 - `apps/api` Express API (OIDC/JWT auth boundary, roles, activity tracking, release controls).
 - `apps/mobile` Expo (iOS/Android), id `com.katondo.marketplace`. Native screens: home (`app/index.tsx`), listing (`app/listing/[id].tsx`), shop with reviews (`app/shop/[id].tsx`). Shared theme/logo/artwork/stars in `components/kit.tsx`. Browse, search, sell, account and order reviews still open the website until in-app sign-in exists.
 - `packages/contracts` shared TypeScript types. Must build before web/api.
-- `infra/postgres/migrations` 001–024 (latest: 024 card payments: `payment_records.method`, refund status `manual`). `infra/keycloak` scaffold (not deployed).
+- `infra/postgres/migrations` 001–025 (latest: 025 daily analytics summaries; 024 card payments: `payment_records.method`, refund status `manual`). `infra/keycloak` scaffold (not deployed).
 
 ## Commands
 - `npm run typecheck`, `npm run build`
@@ -38,7 +38,7 @@ Multi-vendor marketplace (iOS, Android, web). Launch market: **Zambia** (ZMW, en
 ## Deployment (staging, live)
 - Web: Netlify, `apps/web` package dir, repo root as base. The production site katondo.netlify.app is **public** (only previews need Netlify team login); the owner chose to keep it public during the private sign-in test (2026-11-27).
 - API + PostgreSQL: Railway (`railway.toml`, health check `/health`). Pushing to `main` auto-deploys both.
-- Last deployed commit: `124531b` (migration 007 applied, API healthy).
+- Last deployed commit: see `git log` on main and the Railway deployments list (this line went stale; don't maintain it by hand).
 - See `DEPLOYMENT.md` for env vars.
 
 ## Safety rules for working on this project
@@ -107,6 +107,8 @@ Payments through Katondo + payouts (shortlist: Lenco/BroadPay + a second license
 - Search now runs in the API (`GET /api/catalogue?q=`), matching on normalised words so "phones" finds a phone, instead of filtering the first 120 listings in the browser. Searches are never served from the Next.js cache, or a cached answer would be a search nobody hears about. Zero-result searches are recorded as `search.zero_results`.
 - Geography: `analytics.places` holds Zambia's 10 provinces and 116 districts (2018 reorganisation). District is required for seller delivery; `orders.delivery_place_id` plus `orders.delivery_line`, with the old free-text `delivery_address` kept and **not** backfilled. `sellers.place_id` and `delivery_options.place_id` added for supply-side geography.
 - Web: `lib/analytics.ts` (sessionStorage key, batched send), `components/TrackListingView.tsx`, district `<select>` at checkout. App: `components/DistrictPicker.tsx` (filter box, no new dependency).
-- Privacy notice raised to **2026-12-02** (migration 023): activity measurement is described as it actually works, with each person able to switch it off under "How Katondo uses your activity" in account settings, plus a Counts and summaries paragraph for the de-identified aggregates. **Railway still needs `PRIVACY_NOTICE_VERSION=2026-12-02`** — until it is set, /privacy shows the new notice while acceptance is still recorded against the old version.
+- Privacy notice raised to **2026-12-02** (migration 023): activity measurement is described as it actually works, with each person able to switch it off under "How Katondo uses your activity" in account settings, plus a Counts and summaries paragraph for the de-identified aggregates. `PRIVACY_NOTICE_VERSION=2026-12-02` is set in Railway, so the amended notice (Mux, Expo/Google/Apple named; no payment provider yet) is binding. Name the payment provider, and add that card details go to its form, before payments go public; that raises the version again.
 - `/api/catalogue` runs behind `optionalAuthenticate` so a signed-in search is attributed to the person; without it their search was recorded as anonymous and slipped past their own opt-out.
 - Processors named in notice 2026-12-02: Mux (live video), Expo/Google/Apple (notifications), and the cross-border sentence covers them. **No payment provider is named**, on purpose: Lenco approval is pending and the choice may change, so the notice promises to name one before it handles any money. Naming it is the only legal change left before payments go public.
+
+- `apps/api/src/analyticsRollup.ts` (migration 025): every 30 min (and at start-up) it rebuilds missing or still-open UTC days of the last 28 into `analytics.fact_daily_events`, `fact_daily_listing`, `fact_daily_search` (terms need 3+ different people, never phone/email-like) and `fact_daily_orders` (by province and district). They hold counts only, so they are kept after the 30-day raw events are deleted. A day closes at 2 days old. Advisory lock 727001 keeps it to one instance. Nothing reads the summaries yet.

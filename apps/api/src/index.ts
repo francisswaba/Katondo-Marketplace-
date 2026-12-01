@@ -26,6 +26,7 @@ import { createSavedRouter } from './saved.js';
 import { createListingsRouter, listingColumns, mapListingRow } from './listings.js';
 import { productTypeIds } from '@katondo/contracts';
 import { recordActivity, scheduleActivityRetention } from './activity.js';
+import { scheduleAnalyticsRollup } from './analyticsRollup.js';
 import { createAnalyticsRouter, normaliseSearchTerm, scheduleAnalyticsRetention, trackSearch } from './analytics.js';
 import { ensurePlatformUser, findPlatformUserId } from './identity.js';
 import { readReleaseReadiness } from './release.js';
@@ -697,6 +698,7 @@ app.use(createSupportRouter(pool, authenticate));
 
 scheduleActivityRetention(pool);
 scheduleAnalyticsRetention(pool);
+scheduleAnalyticsRollup(pool);
 startEmailWorker(pool);
 startMediaCleanup(pool);
 startOrderJobs(pool);
