@@ -219,6 +219,8 @@ Everything below is off until its switch is set on the Railway API service. Turn
 | `PAYMENTS_PROVIDER` | `lenco` (default when `LENCO_API_TOKEN` is set) or `pawapay` |
 | `LENCO_API_TOKEN` | Secret, from Lenco. Paste it into Railway yourself |
 | `LENCO_ACCOUNT_ID` | The Lenco account payouts and refunds are paid from. With the token set and this empty, the API log lists your account IDs at start-up |
+| `LENCO_PUBLIC_KEY` | Lenco's *public* key (not secret). Setting it switches on **Visa/Mastercard** at checkout alongside mobile money. Cards need Lenco; pawaPay is mobile money only. Card details are typed into Lenco's own form, never into Katondo. Card refunds are sent by staff from the Lenco dashboard, then confirmed in /admin → Payments |
+| `LENCO_WIDGET_URL` | Only for testing; defaults to Lenco's live card form (`pay.lenco.co`), or the sandbox one when `LENCO_BASE_URL` is a sandbox |
 | `LENCO_BASE_URL` | Only for Lenco's test environment; defaults to `https://api.lenco.co/access/v2` |
 | `PAWAPAY_API_TOKEN` | Secret, from the pawaPay dashboard. Paste it into Railway yourself |
 | `PAWAPAY_ENV` | `sandbox` (default) or `production` |

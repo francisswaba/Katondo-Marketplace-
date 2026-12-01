@@ -8,7 +8,7 @@ import { findPlatformUserId } from './identity.js';
 import { getMarketConfiguration } from './market.js';
 
 /**
- * Paying through Katondo (PAYMENTS_ENABLED=true), by mobile money through Lenco (or pawaPay).
+ * Paying through Katondo (PAYMENTS_ENABLED=true), by mobile money (Lenco or pawaPay) or by Visa/Mastercard (Lenco's secure card form).
  *
  * A buyer pays once for a whole checkout (one deposit); each order in it waits as "awaiting_payment"
  * until the payment completes, then goes to the seller as usual. Katondo holds the money until the
@@ -20,7 +20,7 @@ import { getMarketConfiguration } from './market.js';
  * for the payment's real status.
  *
  * Variables: PAYMENTS_ENABLED, PAYOUTS_ENABLED, PAYMENTS_PROVIDER (lenco | pawapay), LENCO_API_TOKEN (secret),
- * LENCO_ACCOUNT_ID (the Lenco account payouts and refunds are paid from), LENCO_BASE_URL (sandbox only),
+ * LENCO_ACCOUNT_ID (the Lenco account payouts and refunds are paid from), LENCO_PUBLIC_KEY (turns card payments on), LENCO_BASE_URL and LENCO_WIDGET_URL (sandbox only),
  * PAWAPAY_API_TOKEN (secret), PAWAPAY_ENV (sandbox | production), PAYMENTS_COMMISSION_PERCENT (default 0), PAYMENT_WINDOW_MINUTES (default 120).
  */
 
@@ -28,6 +28,9 @@ import { getMarketConfiguration } from './market.js';
 export const activeProvider = (): 'lenco' | 'pawapay' => (process.env.PAYMENTS_PROVIDER === 'pawapay' || (!process.env.LENCO_API_TOKEN && process.env.PAWAPAY_API_TOKEN) ? 'pawapay' : 'lenco');
 const providerReady = (name: 'lenco' | 'pawapay') => (name === 'lenco' ? Boolean(process.env.LENCO_API_TOKEN && process.env.LENCO_ACCOUNT_ID) : Boolean(process.env.PAWAPAY_API_TOKEN));
 export const paymentsEnabled = () => process.env.PAYMENTS_ENABLED === 'true' && providerReady(activeProvider());
+/** Cards go through Lenco's own form (Katondo never sees the number), so they need Lenco active and its public key. */
+export const cardsEnabled = () => paymentsEnabled() && activeProvider() === 'lenco' && Boolean(process.env.LENCO_PUBLIC_KEY);
+const widgetUrl = () => process.env.LENCO_WIDGET_URL || (process.env.LENCO_BASE_URL?.includes('sandbox') ? 'https://pay.sandbox.lenco.co/js/v1/inline.js' : 'https://pay.lenco.co/js/v1/inline.js');
 export const payoutsEnabled = () => paymentsEnabled() && process.env.PAYOUTS_ENABLED === 'true';
 const market = getMarketConfiguration();
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -102,7 +105,7 @@ async function lenco<T>(method: 'GET' | 'POST', path: string, body?: unknown): P
   const payload = await response.json().catch(() => null) as { status?: boolean; message?: string; data?: T } | null;
   return { status: response.status, data: payload?.data ?? null, message: payload?.message ?? null };
 }
-type LencoItem = { status?: string; reasonForFailure?: string | null };
+type LencoItem = { status?: string; reasonForFailure?: string | null; amount?: string | number | null; currency?: string | null };
 /** Lenco wants local numbers: 0971234567. */
 const localPhone = (phone: string) => `0${phone.replace(/^260/, '')}`;
 
@@ -117,7 +120,7 @@ export function lencoSignatureValid(rawBody: string, signature: string | undefin
 
 /* ---------- One face for both payment companies ---------- */
 
-type Outcome = { state: 'pending' | 'succeeded' | 'failed' | 'not_found'; reason?: string };
+type Outcome = { state: 'pending' | 'succeeded' | 'failed' | 'not_found'; reason?: string; paidMinor?: number; paidCurrency?: string };
 
 async function startCollection(provider: string, input: { id: string; amountMinor: number; currency: string; phone: string; network: Network; reference: string; checkoutId: string }): Promise<Outcome> {
   if (provider === 'lenco') {
@@ -144,7 +147,7 @@ async function collectionStatus(provider: string, id: string): Promise<Outcome> 
   if (provider === 'lenco') {
     const { status, data } = await lenco<LencoItem>('GET', `/collections/status/${encodeURIComponent(id)}`);
     if (status === 404) return { state: 'not_found' };
-    if (data?.status === 'successful') return { state: 'succeeded' };
+    if (data?.status === 'successful') return { state: 'succeeded', paidMinor: data.amount == null ? undefined : Math.round(Number(data.amount) * 100), paidCurrency: data.currency ?? undefined };
     if (data?.status === 'failed') return { state: 'failed', reason: data.reasonForFailure || 'The payment didn’t go through.' };
     return { state: 'pending' };
   }
@@ -249,15 +252,25 @@ async function paymentFailed(pool: Pool, paymentId: string, reason: string) {
 
 /** Asks the payment company where a payment stands and records the answer. */
 export async function refreshPayment(pool: Pool, paymentId: string) {
-  const payment = (await pool.query(`SELECT id, status, provider, created_at FROM payment_records WHERE id = $1 AND provider IN ('pawapay', 'lenco')`, [paymentId])).rows[0];
+  const payment = (await pool.query(`SELECT id, status, provider, method, amount_minor, currency, created_at FROM payment_records WHERE id = $1 AND provider IN ('pawapay', 'lenco')`, [paymentId])).rows[0];
   if (!payment || payment.status !== 'pending') return payment?.status as string | undefined;
   await pool.query(`UPDATE payment_records SET checked_at = NOW() WHERE id = $1`, [paymentId]);
   const result = await collectionStatus(payment.provider, paymentId);
   if (result.state === 'not_found') {
-    if (Date.now() - new Date(payment.created_at).getTime() > 2 * 60_000) await paymentFailed(pool, paymentId, 'The payment never reached the mobile money network.');
+    // A card payment is only "not found" until the buyer opens the card form, so it gets longer than a phone prompt.
+    const card = payment.method === 'card';
+    if (Date.now() - new Date(payment.created_at).getTime() > (card ? 20 : 2) * 60_000) await paymentFailed(pool, paymentId, card ? 'The card payment wasn’t completed.' : 'The payment never reached the mobile money network.');
     return 'pending';
   }
-  if (result.state === 'succeeded') { await paymentSucceeded(pool, paymentId); return 'succeeded'; }
+  if (result.state === 'succeeded') {
+    // The amount comes from the payment company, never from the browser: a smaller payment must not release the orders.
+    if (result.paidMinor !== undefined && (result.paidMinor < Number(payment.amount_minor) || (result.paidCurrency && result.paidCurrency.trim() !== String(payment.currency).trim()))) {
+      console.error(`Payment ${paymentId} succeeded for ${result.paidMinor} ${result.paidCurrency}, expected ${payment.amount_minor} ${String(payment.currency).trim()}. Orders not released: staff must review.`);
+      await paymentFailed(pool, paymentId, 'The amount paid didn’t match the order, so it was not accepted. Contact support and we will sort it out.');
+      return 'failed';
+    }
+    await paymentSucceeded(pool, paymentId); return 'succeeded';
+  }
   if (result.state === 'failed') { await paymentFailed(pool, paymentId, result.reason ?? 'The payment didn’t go through.'); return 'failed'; }
   return 'pending';
 }
@@ -267,12 +280,12 @@ export async function refreshPayment(pool: Pool, paymentId: string) {
 /** Refunds what's left of an order's payment (or `amountMinor` of it). Never refunds more than was paid. */
 export async function refundOrder(pool: Pool, orderId: string, reason: string, staffUserId: string | null, amountMinor?: number) {
   const client = await pool.connect();
-  let refund: { id: string; amount: number; paymentId: string; currency: string; provider: string; phone: string; network: Network; reference: string } | null = null;
+  let refund: { id: string; amount: number; paymentId: string; currency: string; provider: string; phone: string; network: Network; reference: string; card: boolean } | null = null;
   try {
     await client.query('BEGIN');
     const order = (await client.query(`SELECT id, reference, checkout_id, total_minor, refunded_minor, currency, payment_status FROM orders WHERE id = $1 AND payment_method = 'katondo' FOR UPDATE`, [orderId])).rows[0];
     if (!order || !['paid', 'partly_refunded'].includes(order.payment_status)) { await client.query('ROLLBACK'); return { error: 'This order wasn’t paid through Katondo, or is already refunded.' }; }
-    const payment = (await client.query(`SELECT id, provider, payer_phone, network, amount_minor, refunded_minor FROM payment_records WHERE checkout_id = $1 AND status IN ('succeeded', 'partially_refunded') FOR UPDATE`, [order.checkout_id])).rows[0];
+    const payment = (await client.query(`SELECT id, provider, method, payer_phone, network, amount_minor, refunded_minor FROM payment_records WHERE checkout_id = $1 AND status IN ('succeeded', 'partially_refunded') FOR UPDATE`, [order.checkout_id])).rows[0];
     if (!payment) { await client.query('ROLLBACK'); return { error: 'No completed payment was found for this order.' }; }
     const left = Number(order.total_minor) - Number(order.refunded_minor);
     const amount = amountMinor === undefined ? left : Math.round(amountMinor);
@@ -280,19 +293,21 @@ export async function refundOrder(pool: Pool, orderId: string, reason: string, s
     const payout = (await client.query(`SELECT status FROM payout_records WHERE order_id = $1 AND status IN ('submitted', 'paid')`, [orderId])).rows[0];
     if (payout) { await client.query('ROLLBACK'); return { error: 'The seller has already been paid for this order, so it can’t be refunded automatically. Recover the money from the seller first.' }; }
     const id = randomUUID();
-    await client.query(`INSERT INTO refund_records (id, payment_id, order_id, amount_minor, currency, reason, requested_by, requested_by_user_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-      [id, payment.id, orderId, amount, order.currency, reason.slice(0, 500), staffUserId ? 'staff' : 'system', staffUserId]);
+    await client.query(`INSERT INTO refund_records (id, payment_id, order_id, amount_minor, currency, reason, requested_by, requested_by_user_id, status) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      [id, payment.id, orderId, amount, order.currency, reason.slice(0, 500), staffUserId ? 'staff' : 'system', staffUserId, payment.method === 'card' ? 'manual' : 'submitted']);
     await client.query(`UPDATE orders SET refunded_minor = refunded_minor + $2, payment_status = CASE WHEN refunded_minor + $2 >= total_minor THEN 'refunded' ELSE 'partly_refunded' END, updated_at = NOW() WHERE id = $1`, [orderId, amount]);
     await client.query(`UPDATE payment_records SET refunded_minor = refunded_minor + $2, status = CASE WHEN refunded_minor + $2 >= amount_minor THEN 'refunded' ELSE 'partially_refunded' END, updated_at = NOW() WHERE id = $1`, [payment.id, amount]);
     await client.query(`UPDATE payout_records SET status = 'cancelled', hold_reason = 'Refunded to the buyer', updated_at = NOW() WHERE order_id = $1 AND status IN ('queued', 'on_hold', 'failed')`, [orderId]);
     await client.query('COMMIT');
-    refund = { id, amount, paymentId: payment.id, currency: String(order.currency).trim(), provider: payment.provider, phone: payment.payer_phone, network: payment.network, reference: order.reference };
+    refund = { id, amount, paymentId: payment.id, currency: String(order.currency).trim(), provider: payment.provider, phone: payment.payer_phone, network: payment.network, reference: order.reference, card: payment.method === 'card' };
   } catch (error) {
     await client.query('ROLLBACK').catch(() => undefined);
     throw error;
   } finally {
     client.release();
   }
+  // Lenco has no refund call for cards: staff send it back from the Lenco dashboard, then confirm here.
+  if (refund.card) return { ok: true, refundId: refund.id, amountMinor: refund.amount, manual: true };
   const started = await startTransfer(refund.provider, 'refund', { id: refund.id, amountMinor: refund.amount, currency: refund.currency, phone: refund.phone, network: refund.network, reference: refund.reference, depositId: refund.paymentId }).catch(() => ({ state: 'pending' } as Outcome));
   if (started.state === 'failed') await pool.query(`UPDATE refund_records SET status = 'failed', failure_reason = $2 WHERE id = $1`, [refund.id, started.reason ?? 'Rejected']);
   if (started.state === 'succeeded') await refreshRefund(pool, refund.id).catch(() => undefined);
@@ -301,7 +316,7 @@ export async function refundOrder(pool: Pool, orderId: string, reason: string, s
 
 async function refreshRefund(pool: Pool, refundId: string) {
   const refund = (await pool.query(`
-    SELECT r.id, r.amount_minor, r.currency, r.order_id, r.status, p.provider, p.network, p.payer_phone, o.reference, o.buyer_user_id, o.buyer_display_name, u.email
+    SELECT r.id, r.amount_minor, r.currency, r.order_id, r.status, p.provider, p.method, p.network, p.payer_phone, o.reference, o.buyer_user_id, o.buyer_display_name, u.email
     FROM refund_records r JOIN payment_records p ON p.id = r.payment_id LEFT JOIN orders o ON o.id = r.order_id LEFT JOIN users u ON u.id = o.buyer_user_id
     WHERE r.id = $1
   `, [refundId])).rows[0];
@@ -309,7 +324,7 @@ async function refreshRefund(pool: Pool, refundId: string) {
   const result = await transferStatus(refund.provider, 'refund', refundId);
   if (result.state === 'succeeded') {
     await pool.query(`UPDATE refund_records SET status = 'completed', completed_at = NOW() WHERE id = $1`, [refundId]);
-    await queueEmail(pool, { to: refund.email, userId: refund.buyer_user_id, template: 'refund_sent', params: { reference: refund.reference, orderId: refund.order_id, amount: money(Number(refund.amount_minor), String(refund.currency).trim()), destination: `${networkNames[refund.network as Network] ?? 'mobile money'} ${masked(refund.payer_phone)}`, name: refund.buyer_display_name } });
+    await queueEmail(pool, { to: refund.email, userId: refund.buyer_user_id, template: 'refund_sent', params: { reference: refund.reference, orderId: refund.order_id, amount: money(Number(refund.amount_minor), String(refund.currency).trim()), destination: refund.method === 'card' ? 'your card' : `${networkNames[refund.network as Network] ?? 'mobile money'} ${masked(refund.payer_phone)}`, name: refund.buyer_display_name } });
   } else if (result.state === 'failed') {
     await pool.query(`UPDATE refund_records SET status = 'failed', failure_reason = $2 WHERE id = $1`, [refundId, result.reason ?? 'Failed']);
   }
@@ -428,6 +443,20 @@ export function startPaymentJobs(pool: Pool) {
   }, Number(process.env.PAYMENT_JOBS_MS || 30_000)).unref();
 }
 
+/** A signed, 20-minute link for the phone app's card page, tied to one payment. */
+function cardPageSecret() { return createHash('sha256').update(`card-page:${process.env.LENCO_API_TOKEN ?? ''}:${process.env.LENCO_PUBLIC_KEY ?? ''}`).digest(); }
+function cardPageToken(paymentId: string) {
+  const expires = Date.now() + 20 * 60_000;
+  return `${expires.toString(36)}.${createHmac('sha256', cardPageSecret()).update(`${paymentId}.${expires}`).digest('hex').slice(0, 40)}`;
+}
+function cardPageTokenValid(paymentId: string, token: string) {
+  const [stamp, signature] = token.split('.');
+  const expires = parseInt(stamp ?? '', 36);
+  if (!signature || !Number.isFinite(expires) || expires < Date.now()) return false;
+  const expected = createHmac('sha256', cardPageSecret()).update(`${paymentId}.${expires}`).digest('hex').slice(0, 40);
+  return signature.length === expected.length && timingSafeEqual(Buffer.from(signature), Buffer.from(expected));
+}
+
 /* ---------- Routes ---------- */
 
 export function createPaymentsRouter(pool: Pool, authenticate: express.RequestHandler): Router {
@@ -438,7 +467,7 @@ export function createPaymentsRouter(pool: Pool, authenticate: express.RequestHa
   };
 
   router.get('/api/payments/options', (_request, response) => {
-    response.json({ enabled: paymentsEnabled(), networks: Object.entries(networkNames).map(([id, name]) => ({ id, name })), windowMinutes: paymentWindowMinutes() });
+    response.json({ enabled: paymentsEnabled(), methods: paymentsEnabled() ? ['mobile_money', ...(cardsEnabled() ? ['card'] : [])] : [], networks: Object.entries(networkNames).map(([id, name]) => ({ id, name })), windowMinutes: paymentWindowMinutes() });
   });
 
   // Buyer: what's left to pay in a checkout.
@@ -449,51 +478,88 @@ export function createPaymentsRouter(pool: Pool, authenticate: express.RequestHa
     const orders = (await pool.query(`SELECT o.id, o.reference, o.status, o.total_minor, o.currency, o.listing_title, o.payment_due_at, o.contact_phone, s.display_name FROM orders o JOIN sellers s ON s.id = o.seller_id WHERE o.checkout_id = $1 AND o.buyer_user_id = $2 ORDER BY o.created_at`, [checkoutId, userId])).rows;
     if (!orders.length) return void response.status(404).json({ error: 'Checkout not found.' });
     const unpaid = orders.filter((order) => order.status === 'awaiting_payment');
-    const pending = (await pool.query(`SELECT id FROM payment_records WHERE checkout_id = $1 AND status = 'pending' ORDER BY created_at DESC LIMIT 1`, [checkoutId])).rows[0];
+    const pending = (await pool.query(`SELECT id, method FROM payment_records WHERE checkout_id = $1 AND status = 'pending' ORDER BY created_at DESC LIMIT 1`, [checkoutId])).rows[0];
     response.json({
       checkoutId, amountMinor: unpaid.reduce((sum, order) => sum + Number(order.total_minor), 0), currency: String(orders[0].currency).trim(),
-      dueAt: unpaid[0]?.payment_due_at ?? null, pendingPaymentId: pending?.id ?? null, suggestedPhone: orders[0].contact_phone,
+      dueAt: unpaid[0]?.payment_due_at ?? null, pendingPaymentId: pending?.id ?? null, pendingMethod: pending?.method ?? null, suggestedPhone: orders[0].contact_phone,
+      methods: ['mobile_money', ...(cardsEnabled() ? ['card'] : [])],
       networks: Object.entries(networkNames).map(([id, name]) => ({ id, name })),
       orders: orders.map((order) => ({ id: order.id, reference: order.reference, status: order.status, title: order.listing_title, sellerName: order.display_name, totalMinor: Number(order.total_minor) })),
     });
   });
 
-  // Buyer: pay for a checkout. The phone gets a prompt to approve the payment with their PIN.
+  // Buyer: pay for a checkout. By mobile money the phone gets a prompt to approve with their PIN; by card the buyer
+  // fills in the payment company's own secure form (the number never reaches Katondo).
   router.post('/api/payments/checkouts/:checkoutId', authenticate, requirePayments, async (request: AuthenticatedRequest, response) => {
     const checkoutId = String(request.params.checkoutId);
+    const card = request.body?.method === 'card';
     const phone = msisdn(request.body?.phone);
     const network = (request.body?.network as Network) in networks ? request.body.network as Network : phone ? guessNetwork(phone) : null;
     if (!uuidPattern.test(checkoutId)) return void response.status(404).json({ error: 'Checkout not found.' });
-    if (!phone) return void response.status(400).json({ error: 'Enter the mobile money number to pay from, like 097 123 4567.' });
-    if (!network) return void response.status(400).json({ error: 'Choose the mobile money network.' });
+    if (card && !cardsEnabled()) return void response.status(400).json({ error: 'Paying by card isn’t available yet. Pay with mobile money instead.' });
+    if (!card && !phone) return void response.status(400).json({ error: 'Enter the mobile money number to pay from, like 097 123 4567.' });
+    if (!card && !network) return void response.status(400).json({ error: 'Choose the mobile money network.' });
     try {
       const userId = await findPlatformUserId(pool, request.user!);
       const orders = (await pool.query(`SELECT id, reference, total_minor, currency, status, buyer_user_id FROM orders WHERE checkout_id = $1`, [checkoutId])).rows;
       if (!userId || !orders.length || orders.some((order) => order.buyer_user_id !== userId)) return void response.status(404).json({ error: 'Checkout not found.' });
       const unpaid = orders.filter((order) => order.status === 'awaiting_payment');
       if (!unpaid.length) return void response.status(409).json({ error: 'There’s nothing left to pay here.' });
-      const pending = (await pool.query(`SELECT id FROM payment_records WHERE checkout_id = $1 AND status = 'pending'`, [checkoutId])).rows[0];
-      if (pending) return void response.status(409).json({ error: 'A payment for this order is already waiting. Approve it on your phone, or wait a minute and try again.', paymentId: pending.id });
+      let pending = (await pool.query(`SELECT id, method FROM payment_records WHERE checkout_id = $1 AND status = 'pending'`, [checkoutId])).rows[0];
+      // A card form that was opened and closed leaves a waiting payment nobody is paying: if the company has never heard of it, let the buyer start again.
+      if (pending?.method === 'card') {
+        const known = await collectionStatus('lenco', pending.id).catch(() => ({ state: 'pending' } as Outcome));
+        if (known.state === 'not_found') { await paymentFailed(pool, pending.id, 'The card form was closed before paying.'); pending = undefined; }
+      }
+      if (pending) return void response.status(409).json({ error: pending.method === 'card' ? 'A card payment for this order is already open. Finish it, or wait a minute and try again.' : 'A payment for this order is already waiting. Approve it on your phone, or wait a minute and try again.', paymentId: pending.id });
       const amount = unpaid.reduce((sum, order) => sum + Number(order.total_minor), 0);
       const currency = String(unpaid[0].currency).trim();
       const depositId = randomUUID();
       await pool.query(`
-        INSERT INTO payment_records (id, order_reference, provider, status, amount_minor, currency, idempotency_key, country_code, checkout_id, user_id, network, payer_phone)
-        VALUES ($1::uuid, $2, $10, 'pending', $3, $4, $1::text, $5, $6, $7, $8, $9)
-      `, [depositId, unpaid.map((order) => order.reference).join(',').slice(0, 200), amount, currency, market.countryCode, checkoutId, userId, network, phone, activeProvider()]);
-      const started = await startCollection(activeProvider(), { id: depositId, amountMinor: amount, currency, phone, network, reference: unpaid[0].reference, checkoutId })
+        INSERT INTO payment_records (id, order_reference, provider, status, amount_minor, currency, idempotency_key, country_code, checkout_id, user_id, network, payer_phone, method)
+        VALUES ($1::uuid, $2, $10, 'pending', $3, $4, $1::text, $5, $6, $7, $8, $9, $11)
+      `, [depositId, unpaid.map((order) => order.reference).join(',').slice(0, 200), amount, currency, market.countryCode, checkoutId, userId, card ? null : network, card ? null : phone, card ? 'lenco' : activeProvider(), card ? 'card' : 'mobile_money']);
+      void recordActivity(pool, request, 'buyer', 'buyer.payment_started', { subjectType: 'payment', subjectId: depositId, metadata: { method: card ? 'card' : 'mobile_money' } });
+      if (card) {
+        const buyer = (await pool.query(`SELECT email FROM users WHERE id = $1`, [userId])).rows[0];
+        const widget = { script: widgetUrl(), key: process.env.LENCO_PUBLIC_KEY, reference: depositId, amount: amount / 100, currency, email: buyer?.email ?? '', channels: ['card'] };
+        return void response.status(202).json({ paymentId: depositId, status: 'pending', method: 'card', amountMinor: amount, widget, cardPath: `/api/payments/${depositId}/card?t=${cardPageToken(depositId)}` });
+      }
+      const started = await startCollection(activeProvider(), { id: depositId, amountMinor: amount, currency, phone: phone!, network: network!, reference: unpaid[0].reference, checkoutId })
         .catch(() => ({ state: 'pending' } as Outcome));
       if (started.state === 'failed') {
         await paymentFailed(pool, depositId, started.reason ?? 'The payment couldn’t be started.');
         return void response.status(402).json({ error: started.reason ?? 'The payment couldn’t be started.', paymentId: depositId });
       }
       if (started.state === 'succeeded') await paymentSucceeded(pool, depositId);
-      void recordActivity(pool, request, 'buyer', 'buyer.payment_started', { subjectType: 'payment', subjectId: depositId });
-      response.status(202).json({ paymentId: depositId, status: 'pending', amountMinor: amount, network: networkNames[network], phone: masked(phone) });
+      response.status(202).json({ paymentId: depositId, status: 'pending', method: 'mobile_money', amountMinor: amount, network: networkNames[network!], phone: masked(phone!) });
     } catch (error) {
       console.error('Payment start failed', error);
       response.status(503).json({ error: 'The payment couldn’t be started. Nothing was taken. Try again.' });
     }
+  });
+
+  // The card form for the phone app: a small page that opens Lenco's secure form. The link only works for 20 minutes
+  // and only for this one payment; nothing on it can be used to read an account.
+  router.get('/api/payments/:paymentId/card', async (request, response) => {
+    const paymentId = String(request.params.paymentId);
+    response.set({ 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' });
+    if (!uuidPattern.test(paymentId) || !cardPageTokenValid(paymentId, String(request.query.t ?? '')) || !cardsEnabled()) return void response.status(404).type('text/plain').send('This payment link has expired. Go back to Katondo and try again.');
+    const payment = (await pool.query(`SELECT p.status, p.method, p.amount_minor, p.currency, u.email FROM payment_records p LEFT JOIN users u ON u.id = p.user_id WHERE p.id = $1`, [paymentId])).rows[0];
+    if (!payment || payment.method !== 'card' || payment.status !== 'pending') return void response.status(410).type('text/plain').send('This payment is already finished. Go back to Katondo.');
+    const config = JSON.stringify({ key: process.env.LENCO_PUBLIC_KEY, reference: paymentId, email: payment.email ?? '', amount: Number(payment.amount_minor) / 100, currency: String(payment.currency).trim(), channels: ['card'] }).replace(/</g, '\\u003c');
+    const script = widgetUrl();
+    response.set('Content-Security-Policy', `default-src 'none'; script-src 'unsafe-inline' ${new URL(script).origin}; frame-src ${new URL(script).origin}; connect-src ${new URL(script).origin}; style-src 'unsafe-inline'; img-src ${new URL(script).origin} data:`);
+    response.type('html').send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pay by card · Katondo</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;margin:0;padding:32px 20px;text-align:center;color:#1c1b1a}button{font:inherit;font-weight:700;padding:14px 22px;border:0;border-radius:12px;background:#1c1b1a;color:#fff}p{max-width:30em;margin:12px auto}</style></head>
+<body><h1>Pay by card</h1><p id="note">Opening the secure card form…</p><button id="open" hidden type="button">Open card form</button>
+<script src="${script}"></script>
+<script>
+var cfg=${config};var note=document.getElementById('note');var btn=document.getElementById('open');
+function done(){note.textContent='Thank you. Your payment is being confirmed. You can close this window and go back to Katondo.';btn.hidden=true;}
+function open(){try{LencoPay.getPaid({key:cfg.key,reference:cfg.reference,email:cfg.email,amount:cfg.amount,currency:cfg.currency,channels:cfg.channels,onSuccess:done,onConfirmationPending:done,onClose:function(){note.textContent='The card form was closed. Nothing was taken unless you finished paying.';btn.hidden=false;}});}catch(e){note.textContent='The card form couldn’t open. Check your connection and try again.';btn.hidden=false;}}
+btn.onclick=open;window.addEventListener('load',function(){setTimeout(open,300);});
+</script></body></html>`);
   });
 
   router.get('/api/payments/:paymentId', authenticate, requirePayments, async (request: AuthenticatedRequest, response) => {
@@ -501,13 +567,13 @@ export function createPaymentsRouter(pool: Pool, authenticate: express.RequestHa
     if (!uuidPattern.test(paymentId)) return void response.status(404).json({ error: 'Payment not found.' });
     try {
       const userId = await findPlatformUserId(pool, request.user!);
-      const payment = (await pool.query(`SELECT id, status, amount_minor, currency, network, failure_reason, checked_at, checkout_id, user_id FROM payment_records WHERE id = $1`, [paymentId])).rows[0];
+      const payment = (await pool.query(`SELECT id, status, method, amount_minor, currency, network, failure_reason, checked_at, checkout_id, user_id FROM payment_records WHERE id = $1`, [paymentId])).rows[0];
       if (!payment || payment.user_id !== userId) return void response.status(404).json({ error: 'Payment not found.' });
       let status = payment.status as string;
       if (status === 'pending' && (!payment.checked_at || Date.now() - new Date(payment.checked_at).getTime() > 4000)) status = (await refreshPayment(pool, paymentId).catch(() => 'pending')) ?? status;
       const fresh = (await pool.query(`SELECT status, failure_reason FROM payment_records WHERE id = $1`, [paymentId])).rows[0];
       const orders = (await pool.query(`SELECT id, reference FROM orders WHERE checkout_id = $1`, [payment.checkout_id])).rows;
-      response.json({ paymentId, status: fresh.status, failureReason: fresh.failure_reason, amountMinor: Number(payment.amount_minor), currency: String(payment.currency).trim(), checkoutId: payment.checkout_id, orders: orders.map((order) => ({ id: order.id, reference: order.reference })) });
+      response.json({ paymentId, method: payment.method, status: fresh.status, failureReason: fresh.failure_reason, amountMinor: Number(payment.amount_minor), currency: String(payment.currency).trim(), checkoutId: payment.checkout_id, orders: orders.map((order) => ({ id: order.id, reference: order.reference })) });
     } catch (error) {
       console.error('Payment check failed', error);
       response.status(503).json({ error: 'We couldn’t check the payment just now.' });
@@ -577,7 +643,7 @@ export function createPaymentsRouter(pool: Pool, authenticate: express.RequestHa
     const query = typeof request.query.q === 'string' ? request.query.q.trim().slice(0, 100) : '';
     try {
       const payments = await pool.query(`
-        SELECT p.id, p.order_reference, p.status, p.amount_minor, p.refunded_minor, p.currency, p.network, p.payer_phone, p.failure_reason, p.created_at, p.completed_at, u.email
+        SELECT p.id, p.order_reference, p.status, p.method, p.amount_minor, p.refunded_minor, p.currency, p.network, p.payer_phone, p.failure_reason, p.created_at, p.completed_at, u.email
         FROM payment_records p LEFT JOIN users u ON u.id = p.user_id
         WHERE p.provider IN ('pawapay', 'lenco') AND ($1 = '' OR replace(p.order_reference, '-', '') ILIKE '%' || replace($1, '-', '') || '%' OR lower(u.email) = lower($1))
         ORDER BY p.created_at DESC LIMIT 50
@@ -586,6 +652,11 @@ export function createPaymentsRouter(pool: Pool, authenticate: express.RequestHa
         SELECT p.id, p.order_reference, p.order_id, p.status, p.amount_minor, p.gross_minor, p.commission_minor, p.currency, p.network, p.payee_phone, p.hold_reason, p.failure_reason, p.created_at, p.paid_at, s.display_name
         FROM payout_records p JOIN sellers s ON s.id = p.seller_id WHERE p.provider IN ('pawapay', 'lenco')
         ORDER BY (p.status IN ('on_hold', 'failed', 'queued')) DESC, p.created_at DESC LIMIT 50
+      `);
+      const cardRefunds = await pool.query(`
+        SELECT r.id, r.amount_minor, r.currency, r.reason, r.created_at, o.reference, u.email
+        FROM refund_records r JOIN payment_records p ON p.id = r.payment_id LEFT JOIN orders o ON o.id = r.order_id LEFT JOIN users u ON u.id = p.user_id
+        WHERE r.status = 'manual' ORDER BY r.created_at
       `);
       const totals = await pool.query(`
         SELECT
@@ -599,7 +670,8 @@ export function createPaymentsRouter(pool: Pool, authenticate: express.RequestHa
       response.json({
         enabled: paymentsEnabled(), payoutsOn: payoutsEnabled(),
         totals: { collectedMinor: Number(t.collected), paidOutMinor: Number(t.paid_out), owedMinor: Number(t.owed), commissionMinor: Number(t.commission), currency: market.currency },
-        payments: payments.rows.map((row) => ({ id: row.id, references: row.order_reference, status: row.status, amountMinor: Number(row.amount_minor), refundedMinor: Number(row.refunded_minor), currency: String(row.currency).trim(), network: row.network, phone: masked(row.payer_phone), failureReason: row.failure_reason, buyerEmail: row.email, createdAt: row.created_at, completedAt: row.completed_at })),
+        cardRefunds: cardRefunds.rows.map((row) => ({ id: row.id, amountMinor: Number(row.amount_minor), currency: String(row.currency).trim(), reason: row.reason, reference: row.reference, buyerEmail: row.email, createdAt: row.created_at })),
+        payments: payments.rows.map((row) => ({ id: row.id, references: row.order_reference, status: row.status, amountMinor: Number(row.amount_minor), refundedMinor: Number(row.refunded_minor), currency: String(row.currency).trim(), method: row.method, network: row.network, phone: masked(row.payer_phone), failureReason: row.failure_reason, buyerEmail: row.email, createdAt: row.created_at, completedAt: row.completed_at })),
         payouts: payouts.rows.map((row) => ({ id: row.id, reference: row.order_reference, orderId: row.order_id, status: row.status, amountMinor: Number(row.amount_minor), grossMinor: Number(row.gross_minor ?? row.amount_minor), commissionMinor: Number(row.commission_minor), currency: String(row.currency).trim(), network: row.network, phone: masked(row.payee_phone), holdReason: row.hold_reason, failureReason: row.failure_reason, seller: row.display_name, createdAt: row.created_at, paidAt: row.paid_at })),
       });
     } catch (error) {
@@ -625,6 +697,26 @@ export function createPaymentsRouter(pool: Pool, authenticate: express.RequestHa
       response.json({ ok: true });
     } catch (error) {
       console.error('Payout action failed', error);
+      response.status(503).json({ error: 'That didn’t work. Try again.' });
+    }
+  });
+
+  // A card refund is sent from the Lenco dashboard; staff confirm here once it's done, and the buyer is told.
+  router.post('/api/admin/refunds/:refundId/complete', authenticate, financeAct, async (request: AuthenticatedRequest, response) => {
+    const refundId = String(request.params.refundId);
+    if (!uuidPattern.test(refundId)) return void response.status(404).json({ error: 'Not found.' });
+    try {
+      const done = (await pool.query(`UPDATE refund_records SET status = 'completed', completed_at = NOW() WHERE id = $1 AND status = 'manual' RETURNING id`, [refundId])).rows[0];
+      if (!done) return void response.status(409).json({ error: 'That refund isn’t waiting for a card refund.' });
+      const refund = (await pool.query(`
+        SELECT r.amount_minor, r.currency, r.order_id, o.reference, o.buyer_user_id, o.buyer_display_name, u.email
+        FROM refund_records r LEFT JOIN orders o ON o.id = r.order_id LEFT JOIN users u ON u.id = o.buyer_user_id WHERE r.id = $1
+      `, [refundId])).rows[0];
+      await queueEmail(pool, { to: refund?.email, userId: refund?.buyer_user_id, template: 'refund_sent', params: { reference: refund?.reference, orderId: refund?.order_id, amount: money(Number(refund?.amount_minor ?? 0), String(refund?.currency ?? market.currency).trim()), destination: 'your card', name: refund?.buyer_display_name } });
+      void recordActivity(pool, request, 'staff', 'staff.card_refund_completed', { subjectType: 'refund', subjectId: refundId });
+      response.json({ ok: true });
+    } catch (error) {
+      console.error('Card refund confirm failed', error);
       response.status(503).json({ error: 'That didn’t work. Try again.' });
     }
   });

@@ -7,7 +7,8 @@ const apiUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000').repl
 type Data = {
   enabled: boolean; payoutsOn: boolean;
   totals: { collectedMinor: number; paidOutMinor: number; owedMinor: number; commissionMinor: number; currency: string };
-  payments: Array<{ id: string; references: string; status: string; amountMinor: number; refundedMinor: number; currency: string; network: string; phone: string; failureReason: string | null; buyerEmail: string | null; createdAt: string }>;
+  cardRefunds: Array<{ id: string; amountMinor: number; currency: string; reason: string | null; reference: string | null; buyerEmail: string | null; createdAt: string }>;
+  payments: Array<{ id: string; references: string; status: string; method: string; amountMinor: number; refundedMinor: number; currency: string; network: string; phone: string; failureReason: string | null; buyerEmail: string | null; createdAt: string }>;
   payouts: Array<{ id: string; reference: string; orderId: string | null; status: string; amountMinor: number; grossMinor: number; commissionMinor: number; currency: string; network: string | null; phone: string; holdReason: string | null; failureReason: string | null; seller: string; createdAt: string; paidAt: string | null }>;
 };
 
@@ -28,6 +29,10 @@ export default function PaymentsPanel({ token, canManage }: { token: string; can
 
   async function payout(id: string, action: 'hold' | 'release') {
     try { await call(`/api/admin/payouts/${id}/${action}`, {}); setMessage(action === 'hold' ? 'Payout held.' : 'Payout sent.'); await load(query); } catch (error) { setMessage((error as Error).message); }
+  }
+  async function cardRefundDone(id: string) {
+    if (!window.confirm('Only confirm after you have sent this refund back to the buyer’s card in the Lenco dashboard. The buyer is emailed.')) return;
+    try { await call(`/api/admin/refunds/${id}/complete`, {}); setMessage('Card refund confirmed. The buyer has been told.'); await load(query); } catch (error) { setMessage((error as Error).message); }
   }
   async function refund() {
     const reference = window.prompt('Refund which order? Paste the order’s page address or its ID.');
@@ -56,6 +61,21 @@ export default function PaymentsPanel({ token, canManage }: { token: string; can
         {canManage && <button type="button" onClick={() => void refund()}>Refund an order…</button>}
       </form>
       {message && <p className="admin-flash" role="status">{message}</p>}
+      {data.cardRefunds?.length > 0 && <>
+        <h3>Card refunds to send</h3>
+        <ul className="staff-access-list">
+          {data.cardRefunds.map((item) => (
+            <li key={item.id}>
+              <div>
+                <strong>{money(item.amountMinor, item.currency)} back to the buyer’s card</strong>
+                <p>{item.reference ?? 'order'} · {item.buyerEmail ?? 'buyer'}{item.reason ? ` · ${item.reason}` : ''}</p>
+                <small>Refund it from the Lenco dashboard, then confirm here. Asked {dateTime(item.createdAt)}</small>
+              </div>
+              {canManage && <div className="staff-actions"><button type="button" onClick={() => void cardRefundDone(item.id)}>I’ve sent it</button></div>}
+            </li>
+          ))}
+        </ul>
+      </>}
       <h3>Payouts needing attention first</h3>
       <ul className="staff-access-list">
         {data.payouts.map((item) => (
@@ -81,7 +101,7 @@ export default function PaymentsPanel({ token, canManage }: { token: string; can
           <li key={item.id}>
             <div>
               <strong>{money(item.amountMinor, item.currency)} · {item.status.replace('_', ' ')}</strong>
-              <p>{item.references} · {item.buyerEmail ?? 'buyer'} · {item.network?.toUpperCase()} {item.phone}</p>
+              <p>{item.references} · {item.buyerEmail ?? 'buyer'} · {item.method === 'card' ? 'Card' : `${item.network?.toUpperCase() ?? ''} ${item.phone}`}</p>
               <small>{dateTime(item.createdAt)}{item.refundedMinor ? ` · refunded ${money(item.refundedMinor, item.currency)}` : ''}{item.failureReason ? ` · ${item.failureReason}` : ''}</small>
             </div>
           </li>
