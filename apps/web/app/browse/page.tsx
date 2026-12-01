@@ -10,11 +10,13 @@ type Props = { searchParams: Promise<{ type?: string; q?: string }> };
 export default async function BrowsePage({ searchParams }: Props) {
   const { type, q } = await searchParams;
   const selected = productTypes.some((item) => item.id === type) ? type : undefined;
-  const query = (q ?? '').trim().toLowerCase();
-  const catalogue = await getCatalogue(selected);
+  const query = (q ?? '').trim();
+  // The API does the searching now, across the whole catalogue rather than across
+  // whichever listings happened to come back first, and it records what was looked
+  // for. Searches that find nothing are the clearest signal of what to stock next.
+  const catalogue = await getCatalogue(selected, query || undefined);
   const market = catalogue?.market ?? fallbackMarket();
-  const listings = (catalogue?.listings ?? []).filter((listing) => !query
-    || `${listing.title} ${listing.description} ${listing.categoryName} ${listing.sellerName} ${Object.values(listing.attributes).join(' ')}`.toLowerCase().includes(query));
+  const listings = catalogue?.listings ?? [];
   const heading = query ? `Results for “${q}”` : selected ? getProductType(selected).label : 'Everything for sale';
 
   return (

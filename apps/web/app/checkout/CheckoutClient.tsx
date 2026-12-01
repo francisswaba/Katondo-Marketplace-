@@ -1,10 +1,12 @@
 'use client';
 
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { apiUrl } from '../../lib/catalogue';
 import { money, type Cart } from '../../lib/orders';
 import { useSignedInUser } from '../../lib/useSignedInUser';
 
-type Choice = { fulfilment: 'collection' | 'seller_delivery'; address: string; note: string };
+type Choice = { fulfilment: 'collection' | 'seller_delivery'; address: string; placeId: string; note: string };
+type Place = { id: string; province: string; district: string };
 
 export default function CheckoutClient({ payments = false }: { payments?: boolean }) {
   const { user, checked, api, signIn } = useSignedInUser();
@@ -15,14 +17,30 @@ export default function CheckoutClient({ payments = false }: { payments?: boolea
   const [method, setMethod] = useState<'katondo' | 'direct'>(payments ? 'katondo' : 'direct');
   const [error, setError] = useState('');
   const [placing, setPlacing] = useState(false);
+  const [places, setPlaces] = useState<Place[]>([]);
 
   useEffect(() => {
     if (!user) return;
     api<Cart>('/api/cart').then((loaded) => {
       setCart(loaded);
-      setChoices(Object.fromEntries(loaded.sellers.map((seller) => [seller.sellerId, { fulfilment: 'collection', address: '', note: '' }])));
+      setChoices(Object.fromEntries(loaded.sellers.map((seller) => [seller.sellerId, { fulfilment: 'collection', address: '', placeId: '', note: '' }])));
     }).catch((failure: Error) => setError(failure.message));
   }, [user, api]);
+
+  // Districts for the delivery picker. If the list can't be fetched the picker is
+  // simply not shown and collection still works, so a slow network can't block a sale.
+  useEffect(() => {
+    fetch(`${apiUrl}/api/places`)
+      .then((response) => (response.ok ? response.json() : { places: [] }))
+      .then((data: { places?: Place[] }) => setPlaces(data.places ?? []))
+      .catch(() => setPlaces([]));
+  }, []);
+
+  const provinces = useMemo(() => {
+    const grouped = new Map<string, Place[]>();
+    for (const place of places) grouped.set(place.province, [...(grouped.get(place.province) ?? []), place]);
+    return [...grouped.entries()];
+  }, [places]);
 
   const totals = useMemo(() => {
     if (!cart) return { items: 0, delivery: 0 };
@@ -53,7 +71,13 @@ export default function CheckoutClient({ payments = false }: { payments?: boolea
         method: 'POST',
         body: {
           paymentMethod: method, acceptDirectPayment: method === 'direct' ? accepted : undefined, contactPhone: phone,
-          sellers: cart!.sellers.map((seller) => ({ sellerId: seller.sellerId, fulfilment: choices[seller.sellerId].fulfilment, deliveryAddress: choices[seller.sellerId].address, note: choices[seller.sellerId].note })),
+          sellers: cart!.sellers.map((seller) => ({
+            sellerId: seller.sellerId,
+            fulfilment: choices[seller.sellerId].fulfilment,
+            deliveryAddress: choices[seller.sellerId].address,
+            deliveryPlaceId: choices[seller.sellerId].placeId || undefined,
+            note: choices[seller.sellerId].note,
+          })),
         },
       });
       window.dispatchEvent(new Event('katondo-cart-changed'));
@@ -91,7 +115,19 @@ export default function CheckoutClient({ payments = false }: { payments?: boolea
                 )}
               </fieldset>
               {choice?.fulfilment === 'seller_delivery' && (
-                <label className="checkout-field">Delivery address<textarea required minLength={8} maxLength={500} rows={3} value={choice.address} onChange={(event) => choose(seller.sellerId, { address: event.target.value })} placeholder="House number, street, area and a landmark" /></label>
+                <>
+                  <label className="checkout-field">District
+                    <select required value={choice.placeId} onChange={(event) => choose(seller.sellerId, { placeId: event.target.value })}>
+                      <option value="">Choose your district</option>
+                      {provinces.map(([province, districts]) => (
+                        <optgroup key={province} label={province}>
+                          {districts.map((place) => <option key={place.id} value={place.id}>{place.district}</option>)}
+                        </optgroup>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="checkout-field">Delivery address<textarea required minLength={8} maxLength={500} rows={3} value={choice.address} onChange={(event) => choose(seller.sellerId, { address: event.target.value })} placeholder="House number, street, area and a landmark" /></label>
+                </>
               )}
               <label className="checkout-field">Note for {seller.sellerName} <small>(optional)</small><input maxLength={500} value={choice?.note ?? ''} onChange={(event) => choose(seller.sellerId, { note: event.target.value })} placeholder="For example, the best time to reach you" /></label>
               <p className="checkout-subtotal">Order total: <strong>{money(subtotal + (choice?.fulfilment === 'seller_delivery' && seller.delivery ? seller.delivery.feeMinor : 0), cart.currency)}</strong></p>

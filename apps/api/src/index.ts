@@ -26,6 +26,7 @@ import { createSavedRouter } from './saved.js';
 import { createListingsRouter, listingColumns, mapListingRow } from './listings.js';
 import { productTypeIds } from '@katondo/contracts';
 import { recordActivity, scheduleActivityRetention } from './activity.js';
+import { createAnalyticsRouter, normaliseSearchTerm, scheduleAnalyticsRetention, trackSearch } from './analytics.js';
 import { ensurePlatformUser, findPlatformUserId } from './identity.js';
 import { readReleaseReadiness } from './release.js';
 import { createReviewsRouter } from './reviews.js';
@@ -288,6 +289,23 @@ async function authenticate(request: AuthenticatedRequest, response: Response, n
   }
 }
 
+/**
+ * Carries on whether or not somebody is signed in. Analytics needs this: most
+ * browsing happens before anyone signs in, and a funnel that starts at sign-in
+ * measures the wrong thing. A token that is present is still verified in full — the
+ * replies `authenticate` would have sent go to a sink instead of the real response,
+ * so a bad token simply leaves `request.user` unset rather than being trusted.
+ */
+async function optionalAuthenticate(request: AuthenticatedRequest, response: Response, next: NextFunction) {
+  if (!authenticationEnabled || !request.header('authorization')) {
+    next();
+    return;
+  }
+  const sink = { status: () => sink, json: () => sink, set: () => sink, header: () => sink } as unknown as Response;
+  await authenticate(request, sink, () => undefined);
+  next();
+}
+
 app.get('/health', async (_request, response) => {
   try {
     await pool.query('SELECT 1');
@@ -301,9 +319,25 @@ app.get('/api/market', (_request, response) => {
   response.json(market);
 });
 
+/**
+ * The catalogue, and the only place a search happens.
+ *
+ * Search used to be done in the browser, filtering whichever 120 listings this
+ * endpoint happened to return. That found nothing past the 120th listing, and it
+ * left no record of what anybody looked for. It runs here now, so it searches the
+ * whole catalogue and so the search can be logged. A search that is not logged is
+ * gone for good, and zero-result searches say more about what Katondo should stock
+ * than any other signal available.
+ */
 app.get('/api/catalogue', async (request: AuthenticatedRequest, response) => {
   const requestedType = typeof request.query.type === 'string' ? request.query.type : '';
   const productType = (productTypeIds as string[]).includes(requestedType) ? requestedType : null;
+  const rawQuery = typeof request.query.q === 'string' ? request.query.q.trim().slice(0, 120) : '';
+  const sessionKey = typeof request.query.s === 'string' ? request.query.s.slice(0, 64) : null;
+  // Match on the normalised words, not the raw string, so "phones" finds a phone and
+  // "Red Chitenge" finds a red chitenge. Every word has to appear somewhere, which
+  // keeps a two-word search narrower than a one-word one, the way people expect.
+  const terms = normaliseSearchTerm(rawQuery).split(' ').filter(Boolean).slice(0, 5).map((word) => `%${word}%`);
   try {
     const [categoriesResult, listingsResult] = await Promise.all([
       pool.query('SELECT id, name, slug FROM categories ORDER BY name'),
@@ -313,9 +347,11 @@ app.get('/api/catalogue', async (request: AuthenticatedRequest, response) => {
         JOIN categories c ON c.id = l.category_id
         WHERE l.country_code = $1 AND l.status = 'published' AND l.quantity > 0
           AND ($2::text IS NULL OR l.product_type = $2)
+          AND (cardinality($3::text[]) = 0
+               OR (l.title || ' ' || l.description || ' ' || l.seller_name || ' ' || c.name) ILIKE ALL($3::text[]))
         ORDER BY l.created_at DESC
         LIMIT 120
-      `, [market.countryCode, productType]),
+      `, [market.countryCode, productType, terms]),
     ]);
 
     const result: CatalogueResponse = {
@@ -331,6 +367,16 @@ app.get('/api/catalogue', async (request: AuthenticatedRequest, response) => {
     await recordActivity(pool, request, 'buyer', 'buyer.catalogue_loaded', {
       metadata: { categoryCount: result.categories.length, listingCount: result.listings.length },
     });
+    if (terms.length) {
+      await trackSearch(pool, {
+        raw: rawQuery,
+        resultCount: result.listings.length,
+        productType,
+        surface: 'api',
+        userId: request.user ? await findPlatformUserId(pool, request.user) : null,
+        sessionKey,
+      });
+    }
     response.json(result);
   } catch (error) {
     console.error('Catalogue request failed', error);
@@ -633,6 +679,7 @@ app.use(createMediaRouter(pool, authenticate));
 app.use(createStaffAccessRouter(pool, authenticate));
 app.use(createOrdersRouter(pool, authenticate));
 app.use(createSavedRouter(pool, authenticate));
+app.use(createAnalyticsRouter(pool, optionalAuthenticate));
 app.use(createAuctionsRouter(pool, authenticate));
 app.use(createNotificationsRouter(pool, authenticate));
 app.use(createPaymentsRouter(pool, authenticate));
@@ -643,6 +690,7 @@ app.use(createMessagingRouter(pool, authenticate));
 app.use(createSupportRouter(pool, authenticate));
 
 scheduleActivityRetention(pool);
+scheduleAnalyticsRetention(pool);
 startEmailWorker(pool);
 startMediaCleanup(pool);
 startOrderJobs(pool);

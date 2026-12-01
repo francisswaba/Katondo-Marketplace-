@@ -212,6 +212,14 @@ export function createOrdersRouter(pool: Pool, authenticate: express.RequestHand
         if (!uuidPattern.test(sellerId) || !['collection', 'seller_delivery'].includes(fulfilment)) throw new CheckoutError('Choose how you’ll get each order.');
         const address = cleanText(group?.deliveryAddress, 500);
         if (fulfilment === 'seller_delivery' && (!address || address.length < 8)) throw new CheckoutError('Give a delivery address with enough detail for the seller to find you.');
+        // The district comes from a list, so deliveries can be counted by place; the
+        // street and area stay free text beside it, so nothing the seller needs is lost.
+        const placeId = typeof group?.deliveryPlaceId === 'string' && uuidPattern.test(group.deliveryPlaceId) ? group.deliveryPlaceId : null;
+        if (fulfilment === 'seller_delivery' && !placeId) throw new CheckoutError('Choose the district you want the order delivered to.');
+        if (placeId) {
+          const place = await client.query(`SELECT id FROM analytics.places WHERE id = $1 AND country_code = $2 AND is_active`, [placeId, market.countryCode]);
+          if (!place.rowCount) throw new CheckoutError('Choose a district from the list.');
+        }
         const items = await client.query(`
           SELECT ci.listing_id, ci.quantity, l.title, l.price_minor, l.currency, s.display_name, s.user_id AS seller_user_id
           FROM cart_items ci JOIN listings l ON l.id = ci.listing_id JOIN sellers s ON s.id = l.seller_id JOIN users su ON su.id = s.user_id
@@ -239,16 +247,19 @@ export function createOrdersRouter(pool: Pool, authenticate: express.RequestHand
           INSERT INTO orders (
             buyer_user_id, seller_id, listing_id, listing_title, quantity, total_minor, currency, country_code, status,
             reference, checkout_id, buyer_display_name, items_total_minor, delivery_fee_minor, fulfilment, delivery_option_id,
-            delivery_address, contact_phone, buyer_note, payment_method, payment_status, payment_due_at
+            delivery_address, contact_phone, buyer_note, payment_method, payment_status, payment_due_at,
+            delivery_place_id, delivery_line
           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $18,
             katondo_new_order_reference(),
-            $9, $10, $11, $12, $13, $14, $15, $16, $17, $19, $20, CASE WHEN $19 = 'katondo' THEN NOW() + make_interval(mins => $21) ELSE NULL END)
+            $9, $10, $11, $12, $13, $14, $15, $16, $17, $19, $20, CASE WHEN $19 = 'katondo' THEN NOW() + make_interval(mins => $21) ELSE NULL END,
+            $22, $23)
           RETURNING id, reference
         `, [
           userId, sellerId, items.rows[0].listing_id, title.slice(0, 200), items.rows.reduce((sum, item) => sum + item.quantity, 0),
           itemsTotal + fee, market.currency, market.countryCode, checkoutId, request.user!.displayName?.slice(0, 80) || 'Katondo buyer',
           itemsTotal, fee, fulfilment, option?.id ?? null, fulfilment === 'seller_delivery' ? address : null, phone, cleanText(group?.note, 500),
           payThroughKatondo ? 'awaiting_payment' : 'pending', payThroughKatondo ? 'katondo' : 'direct', payThroughKatondo ? 'unpaid' : 'not_applicable', paymentWindowMinutes(),
+          placeId, fulfilment === 'seller_delivery' ? address : null,
         ]);
         for (const item of items.rows) {
           await client.query(`

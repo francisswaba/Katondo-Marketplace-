@@ -28,7 +28,7 @@ Multi-vendor marketplace (iOS, Android, web). Launch market: **Zambia** (ZMW, en
 - `apps/api` Express API (OIDC/JWT auth boundary, roles, activity tracking, release controls).
 - `apps/mobile` Expo (iOS/Android), id `com.katondo.marketplace`. Native screens: home (`app/index.tsx`), listing (`app/listing/[id].tsx`), shop with reviews (`app/shop/[id].tsx`). Shared theme/logo/artwork/stars in `components/kit.tsx`. Browse, search, sell, account and order reviews still open the website until in-app sign-in exists.
 - `packages/contracts` shared TypeScript types. Must build before web/api.
-- `infra/postgres/migrations` 001–018 (latest: 018 cart, checkout and orders). `infra/keycloak` scaffold (not deployed).
+- `infra/postgres/migrations` 001–022 (latest: 022 analytics events and places). `infra/keycloak` scaffold (not deployed).
 
 ## Commands
 - `npm run typecheck`, `npm run build`
@@ -99,3 +99,12 @@ Payments through Katondo + payouts (shortlist: Lenco/BroadPay + a second license
 - `apps/api/src/live.ts` (LIVE_ENABLED + MUX_*): Mux live streams, status polled every 10 s, followers alerted, recordings 7 days, staff takedown.
 - Web: `/auctions`, `/auctions/[id]`, `/live`, `/live/[id]`, `/sell/live`, `/pay/[checkoutId]`, `/notifications`, `public/sw.js`; staff `AuctionsPanel`, `PaymentsPanel`. App: same screens under `apps/mobile/app/`.
 - Legal documents must be updated (processors: Lenco, Mux, Expo/Google/Apple push) before these go public.
+
+## Analytics capture and geography (2026-12-01, migration 022)
+- **Why**: searches were never logged and delivery addresses were free text. Both lose information permanently once trading starts, so they were fixed before launch rather than after. Full reasoning in the analytics blueprint doc.
+- `apps/api/src/analytics.ts`: `analytics.events` (behavioural store, 30-day retention to match the privacy notice), `track()`, `normaliseSearchTerm()`, `GET /api/places`, `POST /api/analytics/events` (allowlisted event names, accepts signed-out traffic through `optionalAuthenticate`).
+- **Nothing is recorded unless `activity_collection_settings.collect_buyer_activity` (or `collect_seller_activity`) is on in /admin.** They are off by default and this code never changes them. Settings are cached 30 seconds, so a change in /admin takes effect within half a minute.
+- Search now runs in the API (`GET /api/catalogue?q=`), matching on normalised words so "phones" finds a phone, instead of filtering the first 120 listings in the browser. Searches are never served from the Next.js cache, or a cached answer would be a search nobody hears about. Zero-result searches are recorded as `search.zero_results`.
+- Geography: `analytics.places` holds Zambia's 10 provinces and 116 districts (2018 reorganisation). District is required for seller delivery; `orders.delivery_place_id` plus `orders.delivery_line`, with the old free-text `delivery_address` kept and **not** backfilled. `sellers.place_id` and `delivery_options.place_id` added for supply-side geography.
+- Web: `lib/analytics.ts` (sessionStorage key, batched send), `components/TrackListingView.tsx`, district `<select>` at checkout. App: `components/DistrictPicker.tsx` (filter box, no new dependency).
+- The privacy notice still needs one sentence about de-identified statistics being kept indefinitely, and a version bump. Not done: it is the owner's call.

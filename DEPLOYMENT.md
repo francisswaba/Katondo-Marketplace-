@@ -237,3 +237,37 @@ Everything below is off until its switch is set on the Railway API service. Turn
 **Before switching payments or live video on for the public**, the privacy notice and terms must be updated and their versions raised: name Lenco (payments), Mux (live video), and Expo / Google / Apple (push notifications) as processors, and add terms for holding payments, refunds, commission, payouts and auctions (a winning bid is a promise to buy). Ask your lawyer whether holding buyers' money before paying sellers needs Bank of Zambia approval; keep `PAYOUTS_ENABLED` off until that's settled.
 
 **Phone app.** Push notifications on Android need Firebase Cloud Messaging credentials uploaded to the Expo project (`npx eas credentials`), and `npx eas init` writes the Expo project ID into `app.json`, which the app uses to get push tokens.
+
+## Analytics capture and delivery geography
+
+Migration `022_analytics_events_places.sql`, code in `apps/api/src/analytics.ts`.
+
+**No new environment variables.** The feature reuses `ACTIVITY_IP_HASH_SECRET` (already set) to derive the daily rotating pseudonym for signed-out visitors. If it is unset, a fixed fallback is used, which still prevents a key from being reversed but makes it less distinct — set it in Railway if it is not already there.
+
+### What switches it on
+
+Nothing records until a top administrator turns collection on in **/admin → Activity**:
+
+| Setting | Governs |
+|---|---|
+| `collect_buyer_activity` | `search.performed`, `search.zero_results`, `listing.viewed`, `cart.*`, `checkout.started`, `catalogue.browsed`, `shop.viewed`, `app.screen_viewed` |
+| `collect_seller_activity` | `seller.*` events |
+
+Both are off by default. The settings are cached for 30 seconds, so a change takes effect within half a minute. Retention for `analytics.events` is fixed at 30 days in code, matching what the privacy notice tells people about optional activity; it is not configurable, deliberately.
+
+### Search
+
+`GET /api/catalogue?q=<term>&type=<productType>&s=<sessionKey>` now searches server-side across title, description, seller name and category name. The term is normalised (lower case, punctuation stripped, simple plural trimmed) and every word must appear, so "phones" matches a phone and "samsung galaxy" matches in either order.
+
+The website never serves a search from the Next.js cache (`lib/catalogue.ts`), because a cached answer is a search the API never counts.
+
+### Places
+
+`GET /api/places` returns Zambia's 10 provinces and 116 districts, cached for a day. Seeded by migration 022 from the 2018 district reorganisation. The table carries `is_active` and `effective_from`, so a future boundary change adds rows rather than rewriting history.
+
+Delivery orders now require `deliveryPlaceId` at checkout. The street and area stay in free text beside it (`orders.delivery_line`), so nothing the seller needs is lost. Existing orders are **not** backfilled: parsing free-text addresses into districts is unreliable, and a wrong district is worse than no district. Geography reporting starts from the day this shipped.
+
+### Still to do
+
+- One sentence in `docs/legal/PRIVACY_NOTICE.md` saying that statistics which identify nobody are kept indefinitely, plus a version bump. The owner's call.
+- The nightly rollup into `fact_daily_*` tables. The raw store and the retention job exist; the aggregation does not yet.

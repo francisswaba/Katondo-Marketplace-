@@ -3,12 +3,13 @@ import { Text, View } from 'react-native';
 import { router } from 'expo-router';
 import type { FeatureFlags } from '@katondo/contracts';
 import Screen from '../components/Screen';
+import DistrictPicker from '../components/DistrictPicker';
 import { fetchJson, useTheme } from '../components/kit';
 import { Button, Card, Check, Choice, Empty, Field, H1, H2, Loading, Notice, P, Row, SignInNeeded, go } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import { money, type Cart } from '../lib/orders';
 
-type Pick = { fulfilment: 'collection' | 'seller_delivery'; address: string; note: string };
+type Pick = { fulfilment: 'collection' | 'seller_delivery'; address: string; placeId: string; note: string };
 
 export default function CheckoutScreen() {
   const { theme } = useTheme();
@@ -27,7 +28,7 @@ export default function CheckoutScreen() {
     if (!signedIn) return;
     api<Cart>('/api/cart').then((loaded) => {
       setCart(loaded);
-      setPicks(Object.fromEntries(loaded.sellers.map((seller) => [seller.sellerId, { fulfilment: 'collection', address: '', note: '' }])));
+      setPicks(Object.fromEntries(loaded.sellers.map((seller) => [seller.sellerId, { fulfilment: 'collection', address: '', placeId: '', note: '' }])));
     }).catch((failure: Error) => setError(failure.message));
   }, [signedIn, api]);
 
@@ -56,7 +57,7 @@ export default function CheckoutScreen() {
         method: 'POST',
         body: {
           paymentMethod: method, acceptDirectPayment: method === 'direct' ? accepted : undefined, contactPhone: phone,
-          sellers: cart!.sellers.map((seller) => ({ sellerId: seller.sellerId, fulfilment: picks[seller.sellerId].fulfilment, deliveryAddress: picks[seller.sellerId].address, note: picks[seller.sellerId].note })),
+          sellers: cart!.sellers.map((seller) => ({ sellerId: seller.sellerId, fulfilment: picks[seller.sellerId].fulfilment, deliveryAddress: picks[seller.sellerId].address, deliveryPlaceId: picks[seller.sellerId].placeId || undefined, note: picks[seller.sellerId].note })),
         },
       });
       refreshCounts();
@@ -85,7 +86,12 @@ export default function CheckoutScreen() {
                 title={`The seller delivers, ${money(seller.delivery.feeMinor, cart.currency)}`}
                 detail={`To ${seller.delivery.area}, usually in ${seller.delivery.minDays === seller.delivery.maxDays ? seller.delivery.minDays : `${seller.delivery.minDays}–${seller.delivery.maxDays}`} days.`} />
             )}
-            {pick?.fulfilment === 'seller_delivery' && <Field label="Delivery address" multiline maxLength={500} value={pick.address} onChangeText={(address) => choose(seller.sellerId, { address })} placeholder="House number, street, area and a landmark" />}
+            {pick?.fulfilment === 'seller_delivery' && (
+              <>
+                <DistrictPicker value={pick.placeId} onChange={(placeId) => choose(seller.sellerId, { placeId })} />
+                <Field label="Delivery address" multiline maxLength={500} value={pick.address} onChangeText={(address) => choose(seller.sellerId, { address })} placeholder="House number, street, area and a landmark" />
+              </>
+            )}
             <Field label={`Note for ${seller.sellerName} (optional)`} maxLength={500} value={pick?.note ?? ''} onChangeText={(note) => choose(seller.sellerId, { note })} placeholder="For example, the best time to reach you" />
             <P style={{ marginTop: 12, fontWeight: '700' }}>Order total: {money(subtotal + (pick?.fulfilment === 'seller_delivery' && seller.delivery ? seller.delivery.feeMinor : 0), cart.currency)}</P>
           </Card>

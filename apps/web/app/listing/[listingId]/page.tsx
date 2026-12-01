@@ -8,6 +8,7 @@ import { formatMoney } from '../../../lib/market';
 import AddToCart from '../../../components/AddToCart';
 import AuctionPanel from '../../../components/AuctionPanel';
 import SaveButton from '../../../components/SaveButton';
+import TrackListingView from '../../../components/TrackListingView';
 
 // Serve a cached copy and refresh it in the background at most once a minute.
 export const revalidate = 60;
@@ -43,6 +44,7 @@ export default async function ListingPage({ params }: Props) {
 
   return (
     <>
+      <TrackListingView listingId={listing.id} sellerId={listing.sellerId} categoryId={listing.categoryId} />
       <SiteHeader />
       <main className={`shell detail detail-${style}`}>
         <nav className="crumbs" aria-label="Breadcrumb">
