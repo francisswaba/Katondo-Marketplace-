@@ -44,7 +44,7 @@ export default function AnalyticsPanel({ token }: { token: string }) {
       </div>
       <p className="section-copy">
         Counts built each night from activity and orders. They hold no names, accounts or devices, so they are kept after the raw activity is deleted at 30 days.
-        {data.lastRolledUp ? ` Latest day summarised: ${data.lastRolledUp} (UTC).` : ' Nothing has been summarised yet.'}
+        {data.lastRolledUp ? ` Latest day summarised: ${data.lastRolledUp} (Zambia time).` : ' Nothing has been summarised yet.'}
       </p>
       {!data.collecting && !hasBehaviour && <div className="admin-flash">Buyer activity collection is off, so views, searches and carts are empty. Order counts below still fill in. Turn collection on under Activity collection.</div>}
       {message && <div className="admin-flash">{message}</div>}

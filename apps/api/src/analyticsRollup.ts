@@ -1,16 +1,19 @@
 import type { Pool } from 'pg';
 
+/** The clock the summaries are cut on. Change with ANALYTICS_TIMEZONE only before the first real day is summarised. */
+export const analyticsTimeZone = process.env.ANALYTICS_TIMEZONE || 'Africa/Lusaka';
+
 /**
  * Turns the raw behaviour events (kept 30 days) and the day's orders into daily summaries that hold no personal data
- * and can be kept. Days are UTC days. Safe to run any number of times: each day is rebuilt from scratch in one transaction.
+ * and can be kept. Days are Zambia (CAT) days, so the nightly run starts just after midnight in Lusaka. Safe to run any number of times: each day is rebuilt from scratch in one transaction.
  * A day stays "open" until it is two days old, so late events still count, then it is closed for good.
  */
 export async function rollUpDay(pool: Pool, day: string) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const range = [day, day];
-    const window = `occurred_at >= $1::date AND occurred_at < ($2::date + 1)`;
+    const range = [day, analyticsTimeZone];
+    const window = `occurred_at >= ($1::date)::timestamp AT TIME ZONE $2 AND occurred_at < ($1::date + 1)::timestamp AT TIME ZONE $2`;
 
     await client.query(`DELETE FROM analytics.fact_daily_events WHERE day = $1`, [day]);
     await client.query(`
@@ -46,14 +49,14 @@ export async function rollUpDay(pool: Pool, day: string) {
       SELECT $1::date, COALESCE(p.province, 'Unknown'), COALESCE(p.district, 'Unknown'), COALESCE(o.fulfilment, 'unknown'),
              o.payment_method = 'katondo', o.currency, COUNT(*), COALESCE(SUM(o.total_minor), 0), COUNT(*) FILTER (WHERE o.status = 'cancelled')
       FROM orders o LEFT JOIN analytics.places p ON p.id = o.delivery_place_id
-      WHERE o.created_at >= $1::date AND o.created_at < ($1::date + 1) AND o.payment_method IS NOT NULL
+      WHERE o.created_at >= ($1::date)::timestamp AT TIME ZONE $2 AND o.created_at < ($1::date + 1)::timestamp AT TIME ZONE $2 AND o.payment_method IS NOT NULL
       GROUP BY 2, 3, 4, 5, 6
-    `, [day]);
+    `, [day, analyticsTimeZone]);
 
     await client.query(`
-      INSERT INTO analytics.rollup_runs (day, final) VALUES ($1::date, $1::date <= (NOW() AT TIME ZONE 'UTC')::date - 2)
+      INSERT INTO analytics.rollup_runs (day, final) VALUES ($1::date, $1::date <= (NOW() AT TIME ZONE $2)::date - 2)
       ON CONFLICT (day) DO UPDATE SET ran_at = NOW(), final = EXCLUDED.final
-    `, [day]);
+    `, [day, analyticsTimeZone]);
     await client.query('COMMIT');
   } catch (error) {
     await client.query('ROLLBACK').catch(() => undefined);
@@ -71,11 +74,11 @@ export async function runAnalyticsRollup(pool: Pool) {
     // One instance at a time, if the API is ever run in more than one place.
     if (!(await lock.query(`SELECT pg_try_advisory_lock(727001) AS ok`)).rows[0].ok) return done;
     const days = await pool.query(`
-      SELECT to_char(d::date, 'YYYY-MM-DD') AS day FROM generate_series((NOW() AT TIME ZONE 'UTC')::date - 28, (NOW() AT TIME ZONE 'UTC')::date - 1, INTERVAL '1 day') d
+      SELECT to_char(d::date, 'YYYY-MM-DD') AS day FROM generate_series((NOW() AT TIME ZONE $1)::date - 28, (NOW() AT TIME ZONE $1)::date - 1, INTERVAL '1 day') d
       LEFT JOIN analytics.rollup_runs r ON r.day = d::date
-      WHERE r.day IS NULL OR (r.final = FALSE AND (d::date <= (NOW() AT TIME ZONE 'UTC')::date - 2 OR r.ran_at < NOW() - INTERVAL '6 hours'))
+      WHERE r.day IS NULL OR (r.final = FALSE AND (d::date <= (NOW() AT TIME ZONE $1)::date - 2 OR r.ran_at < NOW() - INTERVAL '6 hours'))
       ORDER BY d
-    `);
+    `, [analyticsTimeZone]);
     for (const row of days.rows) { await rollUpDay(pool, row.day); done.push(row.day); }
     return done;
   } finally {

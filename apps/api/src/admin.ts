@@ -1,3 +1,4 @@
+import { analyticsTimeZone } from './analyticsRollup.js';
 import { Router, type NextFunction, type Response } from 'express';
 import type { Pool } from 'pg';
 import {
@@ -255,21 +256,21 @@ export function createAdministrationRouter(pool: Pool, authenticate: Authenticat
                  COALESCE(SUM(events) FILTER (WHERE event_name = 'search.zero_results'), 0) AS zero_results,
                  COALESCE(SUM(events) FILTER (WHERE event_name = 'cart.item_added'), 0) AS cart_adds,
                  COALESCE(SUM(events) FILTER (WHERE event_name = 'checkout.started'), 0) AS checkouts_started
-          FROM analytics.fact_daily_events WHERE day >= (NOW() AT TIME ZONE 'UTC')::date - $1::int GROUP BY day ORDER BY day
-        `, [days]),
+          FROM analytics.fact_daily_events WHERE day >= (NOW() AT TIME ZONE $2)::date - $1::int GROUP BY day ORDER BY day
+        `, [days, analyticsTimeZone]),
         pool.query(`
           SELECT f.listing_id, l.title, SUM(f.views) AS views, SUM(f.saves) AS saves, SUM(f.cart_adds) AS cart_adds
           FROM analytics.fact_daily_listing f LEFT JOIN listings l ON l.id = f.listing_id
-          WHERE f.day >= (NOW() AT TIME ZONE 'UTC')::date - $1::int GROUP BY f.listing_id, l.title ORDER BY SUM(f.views) DESC LIMIT 10
-        `, [days]),
+          WHERE f.day >= (NOW() AT TIME ZONE $2)::date - $1::int GROUP BY f.listing_id, l.title ORDER BY SUM(f.views) DESC LIMIT 10
+        `, [days, analyticsTimeZone]),
         pool.query(`
           SELECT term, SUM(searches) AS searches, SUM(zero_results) AS zero_results
-          FROM analytics.fact_daily_search WHERE day >= (NOW() AT TIME ZONE 'UTC')::date - $1::int GROUP BY term ORDER BY SUM(zero_results) DESC, SUM(searches) DESC LIMIT 15
-        `, [days]),
+          FROM analytics.fact_daily_search WHERE day >= (NOW() AT TIME ZONE $2)::date - $1::int GROUP BY term ORDER BY SUM(zero_results) DESC, SUM(searches) DESC LIMIT 15
+        `, [days, analyticsTimeZone]),
         pool.query(`
           SELECT province, district, SUM(orders) AS orders, SUM(value_minor) AS value_minor, MAX(currency) AS currency
-          FROM analytics.fact_daily_orders WHERE day >= (NOW() AT TIME ZONE 'UTC')::date - $1::int GROUP BY province, district ORDER BY SUM(orders) DESC LIMIT 15
-        `, [days]),
+          FROM analytics.fact_daily_orders WHERE day >= (NOW() AT TIME ZONE $2)::date - $1::int GROUP BY province, district ORDER BY SUM(orders) DESC LIMIT 15
+        `, [days, analyticsTimeZone]),
         pool.query(`SELECT to_char(MAX(day), 'YYYY-MM-DD') AS last_day, (SELECT collect_buyer_activity FROM activity_collection_settings WHERE singleton = TRUE) AS collecting FROM analytics.rollup_runs`),
       ]);
       const n = (value: unknown) => Number(value ?? 0);
