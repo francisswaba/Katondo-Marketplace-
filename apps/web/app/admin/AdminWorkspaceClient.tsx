@@ -14,6 +14,7 @@ import StaffAccessPanel from './StaffAccessPanel';
 import OrdersPanel from './OrdersPanel';
 import AuctionsPanel from './AuctionsPanel';
 import PaymentsPanel from './PaymentsPanel';
+import AnalyticsPanel from './AnalyticsPanel';
 
 type Capabilities = {
   accessWorkspace: boolean;
@@ -407,6 +408,7 @@ export default function AdminWorkspaceClient() {
 
       {(session.capabilities.manageAgents || session.staff.roles.includes('auditor')) && <section className="admin-section"><div className="admin-section-title"><div><p className="eyebrow">Automation</p><h2>AI service agents</h2></div><span>Human decisions stay required</span></div><p className="section-copy">Agents use identity-provider machine credentials, receive only registered permissions, and cannot approve or reject sellers. Katondo stores their recommendations for staff review.</p>{session.capabilities.manageAgents && <form className="agent-form" onSubmit={registerAgent}><label>Agent name<input name="name" required minLength={2} maxLength={120} /></label><label>Identity provider client ID<input name="clientId" required minLength={3} maxLength={200} /></label><label className="wide-field">Purpose and owner<textarea name="description" maxLength={500} /></label><fieldset className="wide-field"><legend>Permissions</legend>{agentPermissions.map((permission) => <label className="check-row" key={permission}><input type="checkbox" name={permission} /><span>{permission}</span></label>)}</fieldset><button className="primary-button button-reset" type="submit" disabled={saving === 'agent'}>Register agent</button></form>}<div className="agent-list">{agents.map((agent) => <article key={agent.id}><div><strong>{agent.name}</strong><span className={`status-pill ${agent.status}`}>{agent.status}</span><p>{agent.description || agent.client_id}</p><small>{agent.permissions.join(' · ')}</small></div>{session.capabilities.manageAgents && <button type="button" disabled={saving === `agent-${agent.id}`} onClick={() => changeAgentStatus(agent)}>{agent.status === 'active' ? 'Disable' : 'Enable'}</button>}</article>)}{agents.length === 0 && <div className="admin-empty">No AI service agents are registered.</div>}</div></section>}
 
+      {session.capabilities.viewActivity && <AnalyticsPanel token={user.access_token} />}
       {session.capabilities.viewActivity && <section className="admin-section"><div className="admin-section-title"><div><p className="eyebrow">Accountability</p><h2>Recent activity</h2></div><span>Latest 50 events</span></div><div className="event-table">{events.map((event) => <article key={event.id}><time>{new Date(event.created_at).toLocaleString('en-ZM')}</time><strong>{event.event_name}</strong><span>{friendlyRole(event.actor_type)} · {event.category}</span><small>{event.route || event.subject_type || 'Recorded event'}</small></article>)}{events.length === 0 && <div className="admin-empty">No activity events have been collected.</div>}</div></section>}
 
       <footer><Link className="wordmark" href="/"><BrandMark />katondo</Link><p>Staff access is role based and audited.</p><span>Multi-market operations</span></footer>

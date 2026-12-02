@@ -243,6 +243,51 @@ export function createAdministrationRouter(pool: Pool, authenticate: Authenticat
     }
   });
 
+  // Daily summaries from the nightly rollup: counts only, no personal data. Same staff who can see the activity record.
+  router.get('/api/admin/analytics/summary', authenticate, requireAnyRole(['super_administrator', 'auditor']), async (request, response) => {
+    const days = Math.min(Math.max(Number(request.query.days) || 14, 1), 90);
+    try {
+      const [daily, listings, searches, orders, state] = await Promise.all([
+        pool.query(`
+          SELECT to_char(day, 'YYYY-MM-DD') AS day,
+                 COALESCE(SUM(events) FILTER (WHERE event_name = 'listing.viewed'), 0) AS listing_views,
+                 COALESCE(SUM(events) FILTER (WHERE event_name IN ('search.performed', 'search.zero_results')), 0) AS searches,
+                 COALESCE(SUM(events) FILTER (WHERE event_name = 'search.zero_results'), 0) AS zero_results,
+                 COALESCE(SUM(events) FILTER (WHERE event_name = 'cart.item_added'), 0) AS cart_adds,
+                 COALESCE(SUM(events) FILTER (WHERE event_name = 'checkout.started'), 0) AS checkouts_started
+          FROM analytics.fact_daily_events WHERE day >= (NOW() AT TIME ZONE 'UTC')::date - $1::int GROUP BY day ORDER BY day
+        `, [days]),
+        pool.query(`
+          SELECT f.listing_id, l.title, SUM(f.views) AS views, SUM(f.saves) AS saves, SUM(f.cart_adds) AS cart_adds
+          FROM analytics.fact_daily_listing f LEFT JOIN listings l ON l.id = f.listing_id
+          WHERE f.day >= (NOW() AT TIME ZONE 'UTC')::date - $1::int GROUP BY f.listing_id, l.title ORDER BY SUM(f.views) DESC LIMIT 10
+        `, [days]),
+        pool.query(`
+          SELECT term, SUM(searches) AS searches, SUM(zero_results) AS zero_results
+          FROM analytics.fact_daily_search WHERE day >= (NOW() AT TIME ZONE 'UTC')::date - $1::int GROUP BY term ORDER BY SUM(zero_results) DESC, SUM(searches) DESC LIMIT 15
+        `, [days]),
+        pool.query(`
+          SELECT province, district, SUM(orders) AS orders, SUM(value_minor) AS value_minor, MAX(currency) AS currency
+          FROM analytics.fact_daily_orders WHERE day >= (NOW() AT TIME ZONE 'UTC')::date - $1::int GROUP BY province, district ORDER BY SUM(orders) DESC LIMIT 15
+        `, [days]),
+        pool.query(`SELECT to_char(MAX(day), 'YYYY-MM-DD') AS last_day, (SELECT collect_buyer_activity FROM activity_collection_settings WHERE singleton = TRUE) AS collecting FROM analytics.rollup_runs`),
+      ]);
+      const n = (value: unknown) => Number(value ?? 0);
+      response.json({
+        days,
+        lastRolledUp: state.rows[0]?.last_day ?? null,
+        collecting: Boolean(state.rows[0]?.collecting),
+        daily: daily.rows.map((row) => ({ day: row.day, listingViews: n(row.listing_views), searches: n(row.searches), zeroResults: n(row.zero_results), cartAdds: n(row.cart_adds), checkoutsStarted: n(row.checkouts_started) })),
+        topListings: listings.rows.map((row) => ({ listingId: row.listing_id, title: row.title ?? 'Removed listing', views: n(row.views), saves: n(row.saves), cartAdds: n(row.cart_adds) })),
+        searchTerms: searches.rows.map((row) => ({ term: row.term, searches: n(row.searches), zeroResults: n(row.zero_results) })),
+        ordersByPlace: orders.rows.map((row) => ({ province: row.province, district: row.district, orders: n(row.orders), valueMinor: n(row.value_minor), currency: String(row.currency ?? '').trim() })),
+      });
+    } catch (error) {
+      console.error('Analytics summary failed', error);
+      response.status(503).json({ error: 'The summaries are temporarily unavailable.' });
+    }
+  });
+
   router.get('/api/admin/release-controls', authenticate, requireAnyRole(['super_administrator', 'auditor']), async (_request, response) => {
     try {
       response.json(await readReleaseReadiness(pool));
