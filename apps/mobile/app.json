@@ -13,7 +13,9 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.katondo.marketplace",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSCameraUsageDescription": "Katondo uses the camera so you can go live and show items you sell.",
+        "NSMicrophoneUsageDescription": "Katondo uses the microphone so viewers can hear you when you go live."
       }
     },
     "android": {
@@ -25,9 +27,7 @@
       },
       "permissions": [
         "android.permission.CAMERA",
-        "android.permission.POST_NOTIFICATIONS"
-      ],
-      "blockedPermissions": [
+        "android.permission.POST_NOTIFICATIONS",
         "android.permission.RECORD_AUDIO"
       ]
     },
@@ -40,7 +40,7 @@
         {
           "photosPermission": "Katondo uses your photos so you can add them to listings you sell.",
           "cameraPermission": "Katondo uses the camera so you can photograph items you sell.",
-          "microphonePermission": false
+          "microphonePermission": "Katondo uses the microphone so viewers can hear you when you go live."
         }
       ],
       [
@@ -49,7 +49,15 @@
           "color": "#0d7a55"
         }
       ],
-      "expo-video"
+      "expo-video",
+      [
+        "react-native-nitro-rtmp-publisher",
+        {
+          "android": {
+            "disableForegroundService": true
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

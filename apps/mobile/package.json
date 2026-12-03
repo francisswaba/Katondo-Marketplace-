@@ -28,6 +28,8 @@
     "expo-web-browser": "~58.1.0",
     "react": "19.3.1",
     "react-native": "0.88.0",
+    "react-native-nitro-modules": "^0.37.2",
+    "react-native-nitro-rtmp-publisher": "^2.0.4",
     "react-native-safe-area-context": "^5.10.1",
     "react-native-screens": "^4.30.0"
   },
