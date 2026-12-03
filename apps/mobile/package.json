@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "expo start",
     "build": "node scripts/export.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "eas-build-post-install": "npm run build -w @katondo/contracts"
   },
   "dependencies": {
     "@katondo/contracts": "0.1.0",

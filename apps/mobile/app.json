@@ -50,14 +50,7 @@
         }
       ],
       "expo-video",
-      [
-        "react-native-nitro-rtmp-publisher",
-        {
-          "android": {
-            "disableForegroundService": true
-          }
-        }
-      ]
+      "react-native-nitro-rtmp-publisher"
     ],
     "experiments": {
       "typedRoutes": true
