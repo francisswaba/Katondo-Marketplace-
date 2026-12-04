@@ -3,6 +3,7 @@ import express, { type Router } from 'express';
 import type { Pool } from 'pg';
 import type { AuthenticatedRequest } from './access.js';
 import { queueEmail } from './email.js';
+import { notifyUser } from './notifications.js';
 import { findPlatformUserId } from './identity.js';
 import { getMarketConfiguration } from './market.js';
 
@@ -56,6 +57,12 @@ export async function findDuplicates(pool: Pool, sellerId: string): Promise<Flag
   return result.rows.map((row) => ({ field: row.field, sellerId: row.seller_id, shopName: row.display_name, status: row.verification_status }));
 }
 
+/** Reviewers who have signed in, so they can be told in the app (and on their phone when push is on). */
+async function reviewerUserIds(pool: Pool): Promise<Map<string, string>> {
+  const found = await pool.query(`SELECT email, user_id FROM staff_access WHERE status = 'active' AND user_id IS NOT NULL AND roles && $1::text[]`, [reviewerRoles]);
+  return new Map(found.rows.map((row) => [String(row.email).toLowerCase(), String(row.user_id)]));
+}
+
 /** People who review seller applications. */
 export async function reviewerEmails(pool: Pool): Promise<string[]> {
   const found = await pool.query(`SELECT DISTINCT email FROM staff_access WHERE status = 'active' AND roles && $1::text[]`, [reviewerRoles]);
@@ -68,9 +75,10 @@ async function alertReviewers(pool: Pool, sellerId: string, outcome: 'moved' | '
     SELECT s.display_name, s.seller_type, a.city FROM sellers s JOIN seller_applications a ON a.seller_id = s.id WHERE s.id = $1
   `, [sellerId])).rows[0];
   if (!row) return;
+  const userIds = await reviewerUserIds(pool);
   for (const email of await reviewerEmails(pool)) {
     await queueEmail(pool, {
-      to: email, template: 'seller_review_ready',
+      to: email, userId: userIds.get(email) ?? null, template: 'seller_review_ready',
       params: { shopName: row.display_name, sellerType: row.seller_type === 'business' ? 'business' : 'individual', city: row.city, outcome, notes },
       dedupe: { key: `seller-ready:${sellerId}:${email}:${outcome}`, minutes: 60 * 24 },
     });
@@ -116,7 +124,11 @@ export async function runChecks(pool: Pool, sellerId: string): Promise<'moved' |
   } finally {
     client.release();
   }
-  if (moved) await alertReviewers(pool, sellerId, 'moved', '');
+  if (moved) {
+    await alertReviewers(pool, sellerId, 'moved', '');
+    const owner = (await pool.query(`SELECT user_id FROM sellers WHERE id = $1`, [sellerId])).rows[0];
+    if (owner?.user_id) await notifyUser(pool, { userId: owner.user_id, kind: 'seller_in_review', title: 'Your application is in review', body: 'Your email is confirmed. A member of our team will review your application next.', url: '/sell' });
+  }
   return moved ? 'moved' : 'waiting';
 }
 
@@ -247,8 +259,9 @@ export async function sendReviewDigest(pool: Pool, now = new Date()) {
   }).join('\n');
   const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lusaka' }).format(now);
   let count = 0;
+  const userIds = await reviewerUserIds(pool);
   for (const email of await reviewerEmails(pool)) {
-    if (await queueEmail(pool, { to: email, template: 'seller_review_digest', params: { count: waiting.rowCount ?? 0, lines }, dedupe: { key: `seller-digest:${day}:${email}`, minutes: 20 * 60 } })) count += 1;
+    if (await queueEmail(pool, { to: email, userId: userIds.get(email) ?? null, template: 'seller_review_digest', params: { count: waiting.rowCount ?? 0, lines }, dedupe: { key: `seller-digest:${day}:${email}`, minutes: 20 * 60 } })) count += 1;
   }
   return count;
 }
