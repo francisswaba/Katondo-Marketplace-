@@ -15,7 +15,10 @@
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSCameraUsageDescription": "Katondo uses the camera so you can go live and show items you sell.",
-        "NSMicrophoneUsageDescription": "Katondo uses the microphone so viewers can hear you when you go live."
+        "NSMicrophoneUsageDescription": "Katondo uses the microphone so viewers can hear you when you go live.",
+        "UIBackgroundModes": [
+          "audio"
+        ]
       }
     },
     "android": {

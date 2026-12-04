@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Linking, Platform, Text, View } from 'react-native';
+import { Alert, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import type { Listing } from '@katondo/contracts';
+import LiveBroadcaster from '../../components/LiveBroadcaster';
 import Screen from '../../components/Screen';
 import { useTheme } from '../../components/kit';
 import { Button, Card, Check, Choice, Field, H1, H2, Loading, Notice, P, Row, SignInNeeded, go } from '../../components/ui';
@@ -9,7 +10,6 @@ import { useAuth } from '../../lib/auth';
 import type { Auction } from '../../lib/auctions';
 
 type Session = { id: string; title: string; status: 'waiting' | 'live' | 'ended'; streamKey: string | null; server: string | null; secureServer: string | null; endedReason: string | null };
-const larix = Platform.OS === 'ios' ? 'https://apps.apple.com/app/larix-broadcaster/id1042474385' : 'https://play.google.com/store/apps/details?id=com.wmspanel.larix_broadcaster';
 
 /** Seller: set up a live video and get the details for a streaming app. */
 export default function GoLiveScreen() {
@@ -73,17 +73,12 @@ export default function GoLiveScreen() {
         <View>
           <Card style={{ backgroundColor: session.status === 'live' ? theme.livePale : theme.surface }}>
             <Text style={{ color: session.status === 'live' ? theme.live : theme.ink, fontWeight: '800', fontSize: 17 }}>{session.status === 'live' ? '● You’re live' : 'Waiting for your video'}</Text>
-            <P muted small style={{ marginTop: 4 }}>{session.status === 'live' ? 'Viewers can see you now.' : 'Start streaming from your app; this changes to “live” within a few seconds.'}</P>
+            <P muted small style={{ marginTop: 4 }}>{session.status === 'live' ? 'Viewers can see you now.' : 'Press Start below; this changes to “live” within a few seconds.'}</P>
             <Button label="Open the viewer page" kind="text" onPress={() => go(`/live/${session.id}`)} style={{ alignSelf: 'flex-start' }} />
           </Card>
           <H2>Stream from this phone</H2>
-          <P>1. Install Larix Broadcaster (free).</P>
-          <Button label="Get Larix Broadcaster" kind="quiet" onPress={() => void Linking.openURL(larix)} style={{ marginTop: 8, alignSelf: 'flex-start' }} />
-          <P style={{ marginTop: 10 }}>2. Copy your stream address, then in Larix open Settings → Connections → New connection and paste it as the URL.</P>
-          <Row style={{ marginTop: 8 }}>
-            <Button label="Copy stream address" onPress={() => void copy(phoneUrl, 'Stream address')} style={{ flex: 1 }} />
-          </Row>
-          <P style={{ marginTop: 10 }}>3. Point the camera at your items and press record. Stay on Wi-Fi or strong data.</P>
+          <P muted small style={{ marginBottom: 10 }}>Point the camera at your items, then press Start. Stay on Wi-Fi or strong data.</P>
+          {phoneUrl ? <LiveBroadcaster url={`${session.secureServer}/${session.streamKey}`} /> : null}
           <H2>Or from a computer (OBS)</H2>
           <P small>Server: {session.secureServer}</P>
           <P small>Stream key: {showKey ? session.streamKey : '••••••••••••••••'}</P>
