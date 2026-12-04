@@ -92,8 +92,41 @@ export async function checkLiveStreams(pool: Pool) {
   }
 }
 
+/**
+ * Deletes the recording and the stream at Mux 7 days after a live video ended, as the privacy notice says.
+ * A stream is marked done only once Mux has confirmed (or says it no longer has it), so a failure is retried.
+ */
+export async function purgeOldRecordings(pool: Pool) {
+  const old = await pool.query(`
+    SELECT id, provider_stream_id FROM live_streams
+    WHERE status = 'ended' AND recording_deleted_at IS NULL AND provider_stream_id IS NOT NULL AND ended_at < NOW() - INTERVAL '7 days'
+    ORDER BY ended_at LIMIT 20
+  `);
+  for (const stream of old.rows) {
+    try {
+      const remote = await mux<MuxStream>('GET', `/video/v1/live-streams/${stream.provider_stream_id}`).catch((error: Error) => { if (error.message.endsWith('404')) return null; throw error; });
+      if (remote) {
+        const assets = new Set([...(remote.recent_asset_ids ?? []), ...(remote.active_asset_id ? [remote.active_asset_id] : [])]);
+        for (const assetId of assets) await mux('DELETE', `/video/v1/assets/${assetId}`).catch((error: Error) => { if (!error.message.endsWith('404')) throw error; });
+        await mux('DELETE', `/video/v1/live-streams/${stream.provider_stream_id}`).catch((error: Error) => { if (!error.message.endsWith('404')) throw error; });
+      }
+      await pool.query(`UPDATE live_streams SET recording_deleted_at = NOW(), recording_playback_id = NULL, stream_key = NULL WHERE id = $1`, [stream.id]);
+    } catch (error) {
+      console.error('Live recording clean-up failed', stream.id, (error as Error).message);
+    }
+  }
+}
+
 export function startLiveJobs(pool: Pool) {
   let running = false;
+  let purging = false;
+  const purge = () => {
+    if (purging || !liveEnabled()) return;
+    purging = true;
+    purgeOldRecordings(pool).catch((error) => console.error('Live clean-up failed', (error as Error).message)).finally(() => { purging = false; });
+  };
+  setInterval(purge, 30 * 60_000).unref();
+  setTimeout(purge, 60_000).unref();
   setInterval(() => {
     if (running || !liveEnabled()) return;
     running = true;

@@ -1,6 +1,6 @@
 # Katondo Seller Terms
 
-Version 2026-12-01. Effective 1 December 2026.
+Version 2026-12-04. Effective 4 December 2026.
 
 These terms apply to anyone who sells on Katondo. They sit alongside the Katondo Terms of Use and Privacy Notice. By applying to sell, you agree to them.
 
@@ -59,7 +59,21 @@ We may suspend or close a shop that breaks these terms, puts buyers at risk or b
 
 ## 10. Auctions and live selling
 
-Auctions and live selling aren't available yet. Separate rules will apply when they are.
+**Auctions** aren’t available yet. Separate rules will apply when they are.
+
+**Live selling.** These rules apply from the day live selling opens on Katondo.
+
+- Only sellers whose accounts are approved can go live.
+- A live video is public. Everything you show and say can be seen and heard by viewers, and Katondo records it. Viewers can watch the recording for 7 days, then it is deleted.
+- Everything in section 3 applies to what you show and sell on camera. Don’t show or promote anything illegal, stolen, counterfeit, dangerous or adult.
+- Show only items you are selling or have a right to show. Don’t play music, video or other work you don’t have the right to use.
+- Don’t film or record people who haven’t agreed to it, and don’t show children. Keep addresses, ID documents, phone numbers and other private details out of shot.
+- Sell on Katondo. Don’t ask viewers to pay you outside Katondo, to contact you off Katondo to buy, or to send you passwords, PINs or card numbers. Bids and sales count only when they are made on Katondo; what is said on video does not decide a bid or a sale.
+- Don’t harass, threaten or insult anyone, and don’t say things about an item that aren’t true.
+- Keep your stream key private. Anyone who has it can stream as your shop, and you are responsible for what is streamed with it. It stops working when you end the session.
+- A live video ends when you end it, if the signal is lost for about two minutes, or after four hours. You can start another.
+- Katondo staff can watch any live video and recording, and can stop a live video at once if it breaks these terms, a report is made about it, or someone may be at risk. You will be told why. Breaking these rules can lead to losing the ability to go live, or to your shop being suspended under section 9.
+- If you disagree with a decision about a live video, open a case under **Help** (section 8).
 
 ## 11. Responsibility
 

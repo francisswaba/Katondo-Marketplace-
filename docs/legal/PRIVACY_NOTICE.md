@@ -1,6 +1,6 @@
 # Katondo Privacy Notice
 
-Version 2026-12-02. Effective 2 December 2026.
+Version 2026-12-04. Effective 4 December 2026.
 
 This notice explains what personal information Katondo collects when you use the Katondo website and app, why we collect it, who we share it with, how long we keep it, and the choices and rights you have.
 
@@ -30,6 +30,8 @@ You must be **18 or over** to create a Katondo account. We don't knowingly colle
 
 **Counts and summaries.** From those records and from orders, we keep counts and summaries — how many people looked at a kind of item on a given day, how many orders went to a district, how long deliveries took. These identify nobody, so we keep them for as long as they are useful. Closing your account does not change them, because you were never named in them.
 
+**Live video.** If you are an approved seller and you go live, the Katondo app asks to use your phone’s camera and microphone. It uses them only while you are on the Go live screen and have chosen to start, and your video and sound are sent to Mux, our live-video provider, so viewers can see and hear you. Everything shown or said in a live video can be seen or heard by viewers, so take care not to show other people’s faces, addresses or private details. We keep a recording of each live video, and viewers can watch it for 7 days afterwards. Katondo staff can watch live videos and recordings to handle reports and keep Katondo safe, and we record when staff stop one and why. If you only watch live videos, we don’t use your camera or microphone. You can take back camera and microphone permission at any time in your phone’s settings; you will not be able to go live without them.
+
 **Security records.** Sign-ins, staff actions and changes to accounts, so we can investigate misuse and protect your account.
 
 ## Why we use it
@@ -49,7 +51,7 @@ We rely on your consent, which you give when you create your account and accept 
 
 - **Other users**, only as needed: buyers see a seller's shop name and listings; the person you message sees your name and messages; reviews show the reviewer's first name. Buyer ratings are never public.
 - **Service providers who run Katondo for us**: Microsoft (sign-in, and sending our emails through Azure Communication Services), Railway (our servers, our database, and the photos and videos people upload), Netlify (our website), and Google or Facebook if you choose to sign in with them.
-- **Mux**, when you watch or run a live sale. Mux carries the video and receives the video itself along with technical details of the connection. Bids are decided by Katondo and never by Mux.
+- **Mux**, when you watch or run a live sale. Mux carries the video, receives the video and sound from the seller, and receives technical details of each viewer’s connection. Mux deletes its copy of a live video’s recording when we do, 7 days after the video ends. Bids are decided by Katondo and never by Mux.
 - **Expo, and through it Google on Android or Apple on iPhone**, if you turn on notifications on a phone or in a browser. They deliver the message to your device and receive the notification and a code identifying the device, not your account details. Turning notifications off in your settings stops this.
 - **Payment providers**, when you pay through Katondo. They process your payment details; Katondo doesn't store card numbers or mobile-money PINs. We are not taking payments through Katondo yet, and we will name the provider here before it handles any of your money.
 - **Authorities**, when the law requires it, or to protect people from fraud or harm.
@@ -65,6 +67,7 @@ Our database and servers are in the Netherlands (European Union). Sign-in inform
 - **Your account**: while it is open. If you close it, it is hidden straight away and you can restore it for 30 days. After that we remove your name, contact details, preferences, the text of messages you sent, and your listings. Your shop is renamed "Closed shop", and we delete your sign-in account.
 - **Orders, payments and seller verification records**: for as long as Zambian tax and company law requires, without your contact details once your account is closed.
 - **Help and complaint cases**: kept, without your contact details once your account is closed, so we can show how complaints were handled.
+- **Live videos and their recordings**: 7 days after the video ends, after which the recording is deleted, here and at Mux.
 - **Activity measurement records**: 30 days.
 - **Counts and summaries that identify nobody**: kept for as long as they are useful.
 
