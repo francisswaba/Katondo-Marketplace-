@@ -27,6 +27,7 @@ import { createListingsRouter, listingColumns, mapListingRow } from './listings.
 import { productTypeIds } from '@katondo/contracts';
 import { recordActivity, scheduleActivityRetention } from './activity.js';
 import { scheduleAnalyticsRollup } from './analyticsRollup.js';
+import { createSellerOnboardingRouter, startContactConfirmation, startSellerOnboardingJobs } from './sellerOnboarding.js';
 import { createAnalyticsRouter, normaliseSearchTerm, scheduleAnalyticsRetention, trackSearch } from './analytics.js';
 import { ensurePlatformUser, findPlatformUserId } from './identity.js';
 import { readReleaseReadiness } from './release.js';
@@ -448,13 +449,20 @@ app.get('/api/seller/onboarding', authenticate, async (request: AuthenticatedReq
     }
     const result = await pool.query(`
       SELECT s.id, s.seller_type, s.display_name, s.verification_status,
-             a.legal_name, a.business_registration_number, a.city, a.country_code, a.accepted_at
+             a.legal_name, a.business_registration_number, a.city, a.country_code, a.accepted_at,
+             a.contact_confirmed_at, a.contact_code_expires_at, a.contact_code_last_sent_at, a.checks_ran_at
       FROM sellers s
       JOIN seller_applications a ON a.seller_id = s.id
       WHERE s.user_id = $1 AND a.country_code = $2
     `, [userId, market.countryCode]);
     await recordActivity(pool, request, 'seller', 'seller.application_viewed');
-    response.json({ application: result.rows[0] ?? null });
+    const found = result.rows[0];
+    response.json({ application: found ? {
+      ...found,
+      contact_confirmed: Boolean(found.contact_confirmed_at),
+      code_valid_until: found.contact_code_expires_at && new Date(found.contact_code_expires_at).getTime() > Date.now() ? found.contact_code_expires_at : null,
+      can_resend_at: found.contact_code_last_sent_at ? new Date(new Date(found.contact_code_last_sent_at).getTime() + 60_000).toISOString() : null,
+    } : null });
   } catch (error) {
     console.error('Seller onboarding status request failed', error);
     response.status(503).json({ error: 'Seller application status is temporarily unavailable.' });
@@ -532,7 +540,9 @@ app.post('/api/seller/onboarding', authenticate, async (request: AuthenticatedRe
     await client.query('COMMIT');
     await recordActivity(pool, request, 'seller', 'seller.application_submitted', { subjectType: 'seller', subjectId: sellerId });
     void queueEmail(pool, { to: request.user!.emailVerified ? email : null, userId, template: 'seller_application_received', params: { name: legalName, shopName: displayName } });
-    response.status(201).json({ application: { ...seller.rows[0], city, countryCode: market.countryCode, acceptedAt: new Date().toISOString() } });
+    // Emails a confirmation code and looks for matching NRC, phone or registration numbers. Never blocks the application.
+    const codeSent = await startContactConfirmation(pool, sellerId, userId, request.user!.emailVerified ? email : null, legalName).catch((error) => { console.error('Seller contact confirmation start failed', (error as Error).message); return null; });
+    response.status(201).json({ application: { ...seller.rows[0], city, countryCode: market.countryCode, acceptedAt: new Date().toISOString(), contact_confirmed: false, code_valid_until: codeSent?.sent ? codeSent.expiresAt.toISOString() : null, can_resend_at: codeSent?.sent ? new Date(Date.now() + 60_000).toISOString() : null } });
   } catch (error) {
     await client.query('ROLLBACK');
     if ((error as { code?: string }).code === '23505') {
@@ -557,6 +567,7 @@ app.get('/api/admin/seller-applications', authenticate, requireAnyRole(['super_a
       SELECT s.id, s.user_id, s.seller_type, s.display_name, s.verification_status,
              a.legal_name, a.business_registration_number, a.nrc_number, a.contact_phone, a.city, a.country_code, a.accepted_at,
              u.email, u.phone,
+             a.contact_confirmed_at, a.duplicate_flags, a.auto_reviewed_at,
              triage.recommendation AS agent_recommendation,
              triage.summary AS agent_summary,
              triage.created_at AS agent_recommended_at
@@ -691,6 +702,7 @@ app.use(createAuctionsRouter(pool, authenticate));
 app.use(createNotificationsRouter(pool, authenticate));
 app.use(createPaymentsRouter(pool, authenticate));
 app.use(createLiveRouter(pool, authenticate));
+app.use(createSellerOnboardingRouter(pool, authenticate));
 app.use(createListingsRouter(pool, authenticate));
 app.use(createReviewsRouter(pool, authenticate));
 app.use(createMessagingRouter(pool, authenticate));
@@ -706,6 +718,7 @@ startAuctionJobs(pool);
 startPushWorker(pool);
 startPaymentJobs(pool);
 startLiveJobs(pool);
+startSellerOnboardingJobs(pool);
 
 // Anonymise accounts whose 30-day restore period has ended: shortly after start, then every 6 hours.
 const runAccountPurge = () => purgeClosedAccounts(pool).then((count) => {

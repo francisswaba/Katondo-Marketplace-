@@ -228,6 +228,8 @@ Everything below is off until its switch is set on the Railway API service. Turn
 | `PAYMENT_WINDOW_MINUTES` | How long a buyer has to pay before the order is cancelled (default 120) |
 | `PAYOUTS_ENABLED` | `true` sends sellers their money. Until then payouts wait "on hold" and finance staff can see them |
 | `LIVE_ENABLED` | `true` turns on live video (needs the Mux keys) |
+| `SELLER_CODE_SECRET` | Secret that keys the seller confirmation-code hash (falls back to the database URL if unset) |
+| `SELLER_REVIEW_ALERT_EMAILS` | Comma-separated emails that get the in-review alerts and the daily 24-hour digest, in addition to staff reviewers |
 | `MUX_TOKEN_ID`, `MUX_TOKEN_SECRET` | Secret, from Mux → Settings → Access tokens (Mux Video: read and write) |
 
 **Lenco setup.** In the Lenco dashboard set the webhook URL to `https://katondoapi-production.up.railway.app/api/payments/lenco/webhook`. Webhooks must carry Lenco's `X-Lenco-Signature` (HMAC-SHA512 keyed with the SHA-256 of the API token); the server also looks each payment up with Lenco before acting, and checks pending payments every 30 seconds. Lenco has no refund call, so refunds are sent as a transfer back to the number the buyer paid from. Keep enough money in the Lenco account for payouts and refunds.

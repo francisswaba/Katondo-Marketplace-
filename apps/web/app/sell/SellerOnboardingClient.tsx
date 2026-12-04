@@ -28,6 +28,9 @@ type SellerApplication = {
   city?: string;
   accepted_at?: string;
   acceptedAt?: string;
+  contact_confirmed?: boolean;
+  code_valid_until?: string | null;
+  can_resend_at?: string | null;
 };
 
 const apiUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000').replace(/\/$/, '');
@@ -46,6 +49,11 @@ export default function SellerOnboardingClient() {
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState('');
   const [sellerType, setSellerType] = useState<'individual' | 'business'>('individual');
+  const [code, setCode] = useState('');
+  const [codeBusy, setCodeBusy] = useState(false);
+  const [codeMessage, setCodeMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
 
   useEffect(() => {
     let active = true;
@@ -97,6 +105,41 @@ export default function SellerOnboardingClient() {
   async function signOut() {
     const manager = getUserManager();
     if (manager) await manager.signoutRedirect();
+  }
+
+  async function refreshApplication() {
+    if (!user?.access_token) return;
+    const response = await fetch(`${apiUrl}/api/seller/onboarding`, { headers: { Authorization: `Bearer ${user.access_token}` } });
+    if (response.ok) setApplication(((await response.json()) as { application: SellerApplication | null }).application);
+  }
+
+  async function confirmCode(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!user?.access_token) return;
+    setCodeBusy(true); setCodeMessage(null);
+    try {
+      const response = await fetch(`${apiUrl}/api/seller/onboarding/confirm`, { method: 'POST', headers: { Authorization: `Bearer ${user.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) });
+      if (!response.ok) throw new Error(await readError(response));
+      const payload = await response.json() as { movedToReview?: boolean };
+      setCode('');
+      setCodeMessage({ tone: 'ok', text: payload.movedToReview ? 'Confirmed. Your application is now in review.' : 'Confirmed. A member of staff will review your application.' });
+      await refreshApplication();
+    } catch (error) {
+      setCodeMessage({ tone: 'error', text: error instanceof Error ? error.message : 'The code could not be checked.' });
+    } finally { setCodeBusy(false); }
+  }
+
+  async function sendNewCode() {
+    if (!user?.access_token) return;
+    setCodeBusy(true); setCodeMessage(null);
+    try {
+      const response = await fetch(`${apiUrl}/api/seller/onboarding/code`, { method: 'POST', headers: { Authorization: `Bearer ${user.access_token}`, 'Content-Type': 'application/json' }, body: '{}' });
+      if (!response.ok) throw new Error(await readError(response));
+      setCodeMessage({ tone: 'ok', text: 'We sent a new code to your email. It works for 15 minutes.' });
+      await refreshApplication();
+    } catch (error) {
+      setCodeMessage({ tone: 'error', text: error instanceof Error ? error.message : 'A new code could not be sent.' });
+    } finally { setCodeBusy(false); }
   }
 
   async function submitApplication(event: FormEvent<HTMLFormElement>) {
@@ -174,6 +217,21 @@ export default function SellerOnboardingClient() {
           <h2>{application.display_name || application.displayName || 'Your storefront'}</h2>
           <p>Your application is <strong>{status.replace('_', ' ')}</strong>. We will update this status after review.</p>
           <dl><div><dt>Seller type</dt><dd>{application.seller_type || application.sellerType}</dd></div><div><dt>City</dt><dd>{application.city || 'Submitted'}</dd></div></dl>
+          {!application.contact_confirmed && status === 'pending' && (
+            <form className="contact-code" onSubmit={confirmCode}>
+              <h3>Confirm your email</h3>
+              <p>We emailed a 6-digit code to the email address on your account. {application.code_valid_until && new Date(application.code_valid_until).getTime() > now ? `It works for ${Math.max(1, Math.ceil((new Date(application.code_valid_until).getTime() - now) / 60000))} more minutes.` : 'Your last code has expired. Ask for a new one.'}</p>
+              <label>6-digit code<input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))} /></label>
+              <div className="contact-code-actions">
+                <button className="primary-button button-reset" type="submit" disabled={codeBusy || code.length !== 6}>{codeBusy ? 'Checking…' : 'Confirm'}</button>
+                <button className="text-button" type="button" disabled={codeBusy || Boolean(application.can_resend_at && new Date(application.can_resend_at).getTime() > now)} onClick={() => void sendNewCode()}>
+                  {application.can_resend_at && new Date(application.can_resend_at).getTime() > now ? `Send a new code in ${Math.ceil((new Date(application.can_resend_at).getTime() - now) / 1000)}s` : 'Send a new code'}
+                </button>
+              </div>
+              {codeMessage && <p className={`form-message ${codeMessage.tone === 'error' ? 'error' : ''}`} role={codeMessage.tone === 'error' ? 'alert' : 'status'}>{codeMessage.text}</p>}
+            </form>
+          )}
+          {codeMessage && application.contact_confirmed && <p className="form-message" role="status">{codeMessage.text}</p>}
         </section>
       )}
 

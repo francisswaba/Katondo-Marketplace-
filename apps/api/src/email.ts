@@ -27,6 +27,7 @@ export type EmailTemplate =
   | 'new_message'
   | 'account_closing' | 'account_restored'
   | 'seller_application_received' | 'seller_application_approved' | 'seller_application_rejected'
+  | 'seller_contact_code' | 'seller_review_ready' | 'seller_review_digest'
   | 'staff_access_granted' | 'staff_access_changed' | 'staff_access_removed'
   | 'order_placed' | 'order_received' | 'order_confirmed' | 'order_ready' | 'order_dispatched' | 'order_completed' | 'order_cancelled'
   | 'welcome' | 'review_received' | 'review_hidden' | 'listing_sold_out' | 'saved_price_drop' | 'saved_back_in_stock'
@@ -182,6 +183,29 @@ function compose(template: EmailTemplate, params: Params): Rendered {
         { p: `Hi ${name},` },
         { p: `Thanks for applying to sell on Katondo as “${text(params.shopName)}”. We check every application before a shop can go live, and we’ll email you when we’ve decided.` },
         { button: { label: 'Check your application', href: `${webUrl()}/sell` } },
+      ] };
+    case 'seller_contact_code':
+      return { subject: 'Your Katondo confirmation code', blocks: [
+        { p: `Hi ${name},` },
+        { p: `Your code to confirm your seller application is ${text(params.code)}. It works for 15 minutes.` },
+        { p: 'If you didn’t apply to sell on Katondo, ignore this email. Katondo staff never ask for this code.' },
+      ] };
+    case 'seller_review_ready': {
+      const flagged = text(params.outcome) === 'needs_look';
+      return { subject: flagged ? `Seller application needs a look: ${text(params.shopName)}` : `Seller application ready for review: ${text(params.shopName)}`, blocks: [
+        { p: flagged
+          ? `A seller application for “${text(params.shopName)}” (${text(params.sellerType)}, ${text(params.city)}) was checked automatically and was not moved to review. A person needs to look at it.`
+          : `A seller application for “${text(params.shopName)}” (${text(params.sellerType)}, ${text(params.city)}) passed the automatic checks and was moved to review.` },
+        ...(text(params.notes) ? [{ p: text(params.notes) }] : []),
+        { p: 'Nothing is approved automatically. A member of staff decides.' },
+        { button: { label: 'Open the seller applications', href: `${webUrl()}/admin` } },
+      ] };
+    }
+    case 'seller_review_digest':
+      return { subject: `${text(params.count)} seller application${text(params.count) === '1' ? '' : 's'} waiting more than 24 hours`, blocks: [
+        { p: 'These applications have waited more than 24 hours for a decision:' },
+        ...text(params.lines).split('\n').filter(Boolean).map((line) => ({ p: line })),
+        { button: { label: 'Open the seller applications', href: `${webUrl()}/admin` } },
       ] };
     case 'staff_access_granted':
       return { subject: 'You’ve been added to the Katondo team', blocks: [
@@ -397,7 +421,7 @@ const footerText = (optional?: boolean) => [
 ].filter(Boolean).join('\n');
 
 /** Templates that never become in-app notifications (sent to people without an account, or tests). */
-const silentTemplates = new Set<EmailTemplate>(['support_received_anonymous', 'support_reply_anonymous', 'support_resolved_anonymous', 'recovery_received', 'recovery_alert_old_email', 'email_test']);
+const silentTemplates = new Set<EmailTemplate>(['seller_contact_code', 'support_received_anonymous', 'support_reply_anonymous', 'support_resolved_anonymous', 'recovery_received', 'recovery_alert_old_email', 'email_test']);
 
 /** A one-line version of an email for a notification: its subject, its first real sentence and where its button goes. */
 export function summarizeEmail(template: EmailTemplate, params: Params) {

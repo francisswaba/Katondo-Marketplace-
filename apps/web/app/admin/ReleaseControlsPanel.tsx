@@ -31,6 +31,13 @@ async function readError(response: Response) {
   return payload?.error || 'The request could not be completed.';
 }
 
+/** An ISO time as the Zambia clock (UTC+2, no daylight saving) in the form a datetime-local field takes. */
+function zambiaLocal(value?: string | null) {
+  if (!value) return '';
+  const time = new Date(value).getTime();
+  return Number.isNaN(time) ? '' : new Date(time + 2 * 3_600_000).toISOString().slice(0, 16);
+}
+
 export default function ReleaseControlsPanel({ token, canManage }: { token: string; canManage: boolean }) {
   const [readiness, setReadiness] = useState<Readiness | null>(null);
   const [message, setMessage] = useState('');
@@ -59,7 +66,7 @@ export default function ReleaseControlsPanel({ token, canManage }: { token: stri
           approverAuthority: form.get('approverAuthority'),
           evidenceReference: form.get('evidenceReference'),
           notes: form.get('notes'),
-          expiresAt: form.get('expiresAt') || null,
+          expiresAt: form.get('expiresAt') ? `${String(form.get('expiresAt'))}:00+02:00` : null,
         }),
       });
       if (!response.ok) throw new Error(await readError(response));
@@ -81,7 +88,7 @@ export default function ReleaseControlsPanel({ token, canManage }: { token: stri
       <div className="release-list">
         {readiness?.controls.map((control) => <form key={control.control_key} onSubmit={(event) => { event.preventDefault(); void updateControl(event.currentTarget, control.control_key, 'approved'); }}>
           <div className="release-control-heading"><div><strong>{label(control.control_key)}</strong><small>{control.approved_at ? `Recorded ${new Date(control.approved_at).toLocaleString()}` : 'No effective approval recorded'}</small></div><span className={`status-pill ${control.effective ? 'active' : 'disabled'}`}>{control.effective ? 'effective' : control.status}</span></div>
-          {canManage && <div className="release-fields"><label>Approving authority<input name="approverAuthority" defaultValue={control.approver_authority || ''} maxLength={200} required /></label><label>Evidence reference<input name="evidenceReference" defaultValue={control.evidence_reference || ''} maxLength={500} placeholder="Document ID or controlled HTTPS record" required /></label><label>Expiry, if applicable<input name="expiresAt" type="date" defaultValue={control.expires_at?.slice(0, 10) || ''} /></label><label className="release-notes">Notes<textarea name="notes" defaultValue={control.notes || ''} maxLength={1000} /></label><div className="release-actions"><button type="submit" disabled={saving === control.control_key}>Record approval</button><button className="danger-button" type="button" disabled={saving === control.control_key || control.status === 'revoked'} onClick={(event) => { const formElement = event.currentTarget.closest('form'); if (formElement) void updateControl(formElement, control.control_key, 'revoked'); }}>Revoke</button></div></div>}
+          {canManage && <div className="release-fields"><label>Approving authority<input name="approverAuthority" defaultValue={control.approver_authority || ''} maxLength={200} required /></label><label>Evidence reference<input name="evidenceReference" defaultValue={control.evidence_reference || ''} maxLength={500} placeholder="Document ID or controlled HTTPS record" required /></label><label>Expiry, if applicable (Zambia time)<input name="expiresAt" type="datetime-local" defaultValue={zambiaLocal(control.expires_at)} /></label><label className="release-notes">Notes<textarea name="notes" defaultValue={control.notes || ''} maxLength={1000} /></label><div className="release-actions"><button type="submit" disabled={saving === control.control_key}>Record approval</button><button className="danger-button" type="button" disabled={saving === control.control_key || control.status === 'revoked'} onClick={(event) => { const formElement = event.currentTarget.closest('form'); if (formElement) void updateControl(formElement, control.control_key, 'revoked'); }}>Revoke</button></div></div>}
         </form>)}
       </div>
     </section>
