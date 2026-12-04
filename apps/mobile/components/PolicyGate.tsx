@@ -34,7 +34,7 @@ export default function PolicyGate() {
       <ScrollView style={{ backgroundColor: theme.paper }} contentContainerStyle={{ padding: 24, paddingTop: 80 }}>
         <H1>Before you start</H1>
         <P muted>Katondo is for people aged 18 and over. Please confirm your age and read how we handle your information and what we expect from everyone on Katondo.</P>
-        <View style={{ marginTop: 18 }}>
+        <View style={{ marginTop: 16 }}>
           <Check checked={adult} onChange={setAdult}>I’m 18 or over</Check>
           <Check checked={accepted} onChange={setAccepted}>
             <Text style={{ color: theme.ink, fontSize: 15, lineHeight: 21 }}>
@@ -43,9 +43,9 @@ export default function PolicyGate() {
           </Check>
         </View>
         {error ? <Notice tone="error">{error}</Notice> : null}
-        <Button label={saving ? 'Saving…' : 'Continue'} disabled={!adult || !accepted} busy={saving} onPress={accept} style={{ marginTop: 20 }} />
+        <Button label={saving ? 'Saving…' : 'Continue'} disabled={!adult || !accepted} busy={saving} onPress={accept} style={{ marginTop: 24 }} />
         <Button label="Sign out" kind="text" onPress={() => void signOut()} style={{ marginTop: 8, alignSelf: 'center' }} />
-        <P muted small style={{ marginTop: 12 }}>Don’t agree? Sign out, or close your account from account settings on the website.</P>
+        <P muted small style={{ marginTop: 16 }}>Don’t agree? Sign out, or close your account from account settings on the website.</P>
       </ScrollView>
     </Modal>
   );

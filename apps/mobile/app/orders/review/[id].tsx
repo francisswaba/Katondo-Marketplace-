@@ -14,9 +14,9 @@ function ReviewBlock({ title, review }: { title: string; review: PublicReview })
   return (
     <Card>
       <Text style={{ color: theme.ink, fontWeight: '700', fontSize: 15 }}>{title}</Text>
-      <Row style={{ marginTop: 6 }}><Stars rating={review.rating} theme={theme} /><P muted small>{starWords[review.rating]}</P></Row>
+      <Row style={{ marginTop: 4 }}><Stars rating={review.rating} theme={theme} /><P muted small>{starWords[review.rating]}</P></Row>
       {review.comment ? <P style={{ marginTop: 8 }}>{review.comment}</P> : null}
-      {review.reply ? <View style={{ marginTop: 10, paddingLeft: 12, borderLeftWidth: 3, borderLeftColor: theme.brand }}><P small style={{ fontWeight: '700' }}>Seller’s reply</P><P small>{review.reply}</P></View> : null}
+      {review.reply ? <View style={{ marginTop: 8, paddingLeft: 16, borderLeftWidth: 3, borderLeftColor: theme.brand }}><P small style={{ fontWeight: '700' }}>Seller’s reply</P><P small>{review.reply}</P></View> : null}
     </Card>
   );
 }
@@ -60,12 +60,12 @@ export default function ReviewScreen() {
       <H1>{isBuyer ? `How was ${state.counterpartName}?` : 'How was your buyer?'}</H1>
       <P muted>Order: {state.listingTitle}</P>
       {!isBuyer && state.buyerRating && (
-        <P small muted style={{ marginTop: 6 }}>{state.buyerRating.count && state.buyerRating.average !== null ? `${ratingLabel(state.buyerRating.average, state.buyerRating.count)} by sellers` : 'This buyer has no reviews from sellers yet.'}</P>
+        <P small muted style={{ marginTop: 4 }}>{state.buyerRating.count && state.buyerRating.average !== null ? `${ratingLabel(state.buyerRating.average, state.buyerRating.count)} by sellers` : 'This buyer has no reviews from sellers yet.'}</P>
       )}
       {state.canReview && (
         <>
           <H2>Your rating</H2>
-          <View accessibilityRole="radiogroup" style={{ flexDirection: "row", gap: 6 }}>
+          <View accessibilityRole="radiogroup" style={{ flexDirection: "row", gap: 4 }}>
             {[1, 2, 3, 4, 5].map((value) => (
               <Pressable key={value} accessibilityRole="radio" accessibilityState={{ selected: rating === value }} accessibilityLabel={`${value} star${value === 1 ? '' : 's'}: ${starWords[value]}`} hitSlop={4} onPress={() => setRating(value)}>
                 <Text style={{ fontSize: 40, lineHeight: 44, color: value <= rating ? theme.brand : theme.line }}>★</Text>
@@ -75,9 +75,9 @@ export default function ReviewScreen() {
           <P muted>{starWords[rating] || 'Tap a star'}</P>
           <Field label={rating && rating <= 2 ? 'What went wrong?' : 'Tell others about it (optional)'} multiline maxLength={reviewCommentMaxLength} value={comment} onChangeText={setComment}
             placeholder={isBuyer ? 'Was the item as described? How was meeting up or delivery?' : 'Did they pay and collect as agreed?'} hint={`${comment.length} / ${reviewCommentMaxLength.toLocaleString('en')}`} />
-          <P muted small style={{ marginTop: 10 }}>{isBuyer ? state.counterpartName : 'Your buyer'} won’t see your review until they’ve left theirs, or until reviews close{closes ? ` on ${closes}` : ''}. You can’t change it afterwards.</P>
+          <P muted small style={{ marginTop: 8 }}>{isBuyer ? state.counterpartName : 'Your buyer'} won’t see your review until they’ve left theirs, or until reviews close{closes ? ` on ${closes}` : ''}. You can’t change it afterwards.</P>
           {error ? <Notice tone="error">{error}</Notice> : null}
-          <Button label={saving ? 'Posting…' : 'Post review'} busy={saving} onPress={() => void submit()} style={{ marginTop: 14 }} />
+          <Button label={saving ? 'Posting…' : 'Post review'} busy={saving} onPress={() => void submit()} style={{ marginTop: 16 }} />
         </>
       )}
       {!state.canReview && !state.mine && <Notice>{state.reason ?? 'Reviews aren’t open for this order.'}</Notice>}
@@ -91,7 +91,7 @@ export default function ReviewScreen() {
       {!isBuyer && state.theirs && !state.theirs.reply && (
         <>
           <Field label="Reply publicly (once)" multiline maxLength={reviewCommentMaxLength} value={reply} onChangeText={setReply} />
-          <Button label="Post reply" kind="quiet" busy={saving} disabled={reply.trim().length < 2} onPress={() => void sendReply()} style={{ marginTop: 12 }} />
+          <Button label="Post reply" kind="quiet" busy={saving} disabled={reply.trim().length < 2} onPress={() => void sendReply()} style={{ marginTop: 16 }} />
         </>
       )}
     </Screen>

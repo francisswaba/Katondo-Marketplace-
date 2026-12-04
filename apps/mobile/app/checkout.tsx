@@ -93,20 +93,20 @@ export default function CheckoutScreen() {
               </>
             )}
             <Field label={`Note for ${seller.sellerName} (optional)`} maxLength={500} value={pick?.note ?? ''} onChangeText={(note) => choose(seller.sellerId, { note })} placeholder="For example, the best time to reach you" />
-            <P style={{ marginTop: 12, fontWeight: '700' }}>Order total: {money(subtotal + (pick?.fulfilment === 'seller_delivery' && seller.delivery ? seller.delivery.feeMinor : 0), cart.currency)}</P>
+            <P style={{ marginTop: 16, fontWeight: '700' }}>Order total: {money(subtotal + (pick?.fulfilment === 'seller_delivery' && seller.delivery ? seller.delivery.feeMinor : 0), cart.currency)}</P>
           </Card>
         );
       })}
       <H2>Your phone number</H2>
       <Field label="So sellers can reach you about these orders" keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" value={phone} onChangeText={setPhone} placeholder="097 123 4567" />
-      <Card style={{ marginTop: 22 }}>
+      <Card style={{ marginTop: 24 }}>
         <Row style={{ justifyContent: 'space-between' }}><P muted>Items</P><P>{money(totals.items, cart.currency)}</P></Row>
         <Row style={{ justifyContent: 'space-between', marginTop: 4 }}><P muted>Delivery</P><P>{totals.delivery ? money(totals.delivery, cart.currency) : 'Free (collection)'}</P></Row>
         <Row style={{ justifyContent: 'space-between', marginTop: 8 }}><Text style={{ color: theme.ink, fontSize: 17, fontWeight: '800' }}>Total</Text><Text style={{ color: theme.ink, fontSize: 17, fontWeight: '800' }}>{money(totals.items + totals.delivery, cart.currency)}</Text></Row>
       </Card>
       {payments && (
         <>
-          <Text style={{ color: theme.ink, fontSize: 15, fontWeight: '700', marginTop: 20 }}>How will you pay?</Text>
+          <Text style={{ color: theme.ink, fontSize: 15, fontWeight: '700', marginTop: 24 }}>How will you pay?</Text>
           <Choice selected={method === 'katondo'} onPress={() => setMethod('katondo')} title="Pay now by mobile money" detail="MTN, Airtel or Zamtel. Katondo holds your money and only pays the seller once you’ve confirmed you have the item. Cancelled orders are refunded." />
           <Choice selected={method === 'direct'} onPress={() => setMethod('direct')} title="Pay the seller directly" detail="Cash or mobile money when you collect or receive it." />
         </>
@@ -114,14 +114,14 @@ export default function CheckoutScreen() {
       {method === 'direct' && <>
       <Notice>
         <Text style={{ color: theme.ink, fontWeight: '700', fontSize: 15 }}>You pay each seller directly</Text>
-        <P small style={{ marginTop: 6 }}>Pay in cash or by mobile money when you collect or receive your items, after you’ve checked them. Paying through Katondo is coming later.</P>
-        <P small muted style={{ marginTop: 6 }}>Katondo isn’t part of payments made directly, can’t refund them, and isn’t responsible if something goes wrong with them, to the extent the law allows. Never pay before you’re sure the seller and the item are real.</P>
+        <P small style={{ marginTop: 4 }}>Pay in cash or by mobile money when you collect or receive your items, after you’ve checked them. Paying through Katondo is coming later.</P>
+        <P small muted style={{ marginTop: 4 }}>Katondo isn’t part of payments made directly, can’t refund them, and isn’t responsible if something goes wrong with them, to the extent the law allows. Never pay before you’re sure the seller and the item are real.</P>
       </Notice>
       <View style={{ marginTop: 8 }}><Check checked={accepted} onChange={setAccepted}>I understand I’ll pay the seller directly</Check></View>
       </>}
       {error ? <Notice tone="error">{error}</Notice> : null}
-      <Button label={placing ? 'Placing your order…' : method === 'katondo' ? `Continue to pay ${money(totals.items + totals.delivery, cart.currency)}` : cart.sellers.length > 1 ? `Place ${cart.sellers.length} orders` : 'Place order'} busy={placing} disabled={(method === 'direct' && !accepted) || !phone.trim()} onPress={() => void place()} style={{ marginTop: 14 }} />
-      <P muted small style={{ marginTop: 10, textAlign: 'center' }}>{method === 'katondo' ? 'Next, you approve the payment on your phone with your mobile money PIN.' : 'Nothing is charged now. Sellers have 3 days to confirm.'}</P>
+      <Button label={placing ? 'Placing your order…' : method === 'katondo' ? `Continue to pay ${money(totals.items + totals.delivery, cart.currency)}` : cart.sellers.length > 1 ? `Place ${cart.sellers.length} orders` : 'Place order'} busy={placing} disabled={(method === 'direct' && !accepted) || !phone.trim()} onPress={() => void place()} style={{ marginTop: 16 }} />
+      <P muted small style={{ marginTop: 8, textAlign: 'center' }}>{method === 'katondo' ? 'Next, you approve the payment on your phone with your mobile money PIN.' : 'Nothing is charged now. Sellers have 3 days to confirm.'}</P>
     </Screen>
   );
 }

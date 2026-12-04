@@ -28,10 +28,10 @@ const notices: Partial<Record<SellerState, { text: string; action?: [string, str
 function Chips({ options, value, onChange }: { options: Array<[string, string]>; value: string; onChange: (value: string) => void }) {
   const { theme } = useTheme();
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 6 }}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
       {options.map(([key, label]) => (
         <Pressable key={key} accessibilityRole="radio" accessibilityState={{ selected: value === key }} onPress={() => onChange(key)}
-          style={{ paddingHorizontal: 14, minHeight: 40, justifyContent: 'center', borderRadius: 12, borderWidth: 1, borderColor: value === key ? theme.brand : theme.line, backgroundColor: value === key ? theme.brandPale : theme.surface }}>
+          style={{ paddingHorizontal: 16, minHeight: 40, justifyContent: 'center', borderRadius: 12, borderWidth: 1, borderColor: value === key ? theme.brand : theme.line, backgroundColor: value === key ? theme.brandPale : theme.surface }}>
           <Text style={{ color: value === key ? theme.brand : theme.ink, fontWeight: '600', fontSize: 14 }}>{label}</Text>
         </Pressable>
       ))}
@@ -115,12 +115,12 @@ export default function StudioScreen() {
       {notice && sellerState !== 'checking' && (
         <Notice><P small>{notice.text}</P>{notice.action && <Button label={notice.action[0]} kind="text" onPress={() => go(notice.action![1])} style={{ alignSelf: 'flex-start' }} />}</Notice>
       )}
-      <Row style={{ marginTop: 14, flexWrap: 'wrap', gap: 6 }}>
+      <Row style={{ marginTop: 16, flexWrap: 'wrap', gap: 4 }}>
         {steps.map((label, index) => {
           const locked = (index > 0 && !productType) || (index > 1 && !detailsComplete);
           return (
             <Pressable key={label} accessibilityRole="tab" accessibilityState={{ selected: index === step, disabled: locked }} disabled={locked} onPress={() => setStep(index)}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12, backgroundColor: index === step ? theme.ink : 'transparent', opacity: locked ? 0.4 : 1 }}>
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12, backgroundColor: index === step ? theme.ink : 'transparent', opacity: locked ? 0.4 : 1 }}>
               <Text style={{ color: index === step ? theme.paper : index < step ? theme.brand : theme.muted, fontWeight: '800', fontSize: 13 }}>{index < step ? '✓' : index + 1}</Text>
               <Text style={{ color: index === step ? theme.paper : theme.muted, fontWeight: '600', fontSize: 13 }}>{label}</Text>
             </Pressable>
@@ -132,10 +132,10 @@ export default function StudioScreen() {
         <View>
           <H2>What are you selling?</H2>
           <P muted small>This decides which details we ask for and the display styles we suggest.</P>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12, marginTop: 12 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 8, marginTop: 16 }}>
             {productTypes.map((item) => (
               <Pressable key={item.id} accessibilityRole="button" accessibilityState={{ selected: productType === item.id }} onPress={() => chooseType(item.id)}
-                style={{ width: '48%', padding: 10, borderRadius: 12, borderWidth: productType === item.id ? 2 : 1, borderColor: productType === item.id ? theme.brand : theme.line, backgroundColor: theme.surface }}>
+                style={{ width: '48%', padding: 8, borderRadius: 12, borderWidth: productType === item.id ? 2 : 1, borderColor: productType === item.id ? theme.brand : theme.line, backgroundColor: theme.surface }}>
                 <TypeArt type={item.id} height={60} radius={12} />
                 <Text style={{ color: theme.ink, fontWeight: '700', fontSize: 15, marginTop: 8 }}>{item.label}</Text>
                 <Text style={{ color: theme.muted, fontSize: 12, marginTop: 2 }} numberOfLines={2}>{item.description}</Text>
@@ -156,11 +156,11 @@ export default function StudioScreen() {
           </Row>
           <Text style={{ color: theme.ink, fontSize: 14, fontWeight: '600', marginTop: 16 }}>Condition</Text>
           <Chips value={condition} onChange={setCondition} options={type.conditions.map((item) => [item, item[0].toUpperCase() + item.slice(1)])} />
-          <Text style={{ color: theme.ink, fontSize: 14, fontWeight: '600', marginTop: 12 }}>Category</Text>
+          <Text style={{ color: theme.ink, fontSize: 14, fontWeight: '600', marginTop: 16 }}>Category</Text>
           <Chips value={categoryId} onChange={setCategoryId} options={categories.map((category) => [category.id, category.name])} />
           {type.fields.length > 0 && <H2>{type.label} details</H2>}
           {type.fields.map((field) => field.options ? (
-            <View key={field.key} style={{ marginTop: 10 }}>
+            <View key={field.key} style={{ marginTop: 8 }}>
               <Text style={{ color: theme.ink, fontSize: 14, fontWeight: '600' }}>{field.label}</Text>
               <Chips value={attributes[field.key] ?? ''} onChange={(value) => setAttributes({ ...attributes, [field.key]: value })} options={field.options.map((option) => [option, option])} />
             </View>
@@ -168,8 +168,8 @@ export default function StudioScreen() {
             <Field key={field.key} label={field.label} maxLength={120} placeholder={field.placeholder} value={attributes[field.key] ?? ''} onChangeText={(value) => setAttributes({ ...attributes, [field.key]: value })} />
           ))}
           <MediaPicker items={media} onChange={setMedia} disabledReason={canSave ? null : 'Photos and videos can be added once you’ve applied to sell.'} />
-          {!detailsComplete && <P muted small style={{ marginTop: 14 }}>Add a title, a description of at least 10 characters and a price to continue.</P>}
-          <Row style={{ marginTop: 18 }}>
+          {!detailsComplete && <P muted small style={{ marginTop: 16 }}>Add a title, a description of at least 10 characters and a price to continue.</P>}
+          <Row style={{ marginTop: 16 }}>
             <Button label="Back" kind="quiet" onPress={() => setStep(0)} />
             <Button label="Choose how it looks" disabled={!detailsComplete} onPress={() => setStep(2)} style={{ flex: 1 }} />
           </Row>
@@ -185,7 +185,7 @@ export default function StudioScreen() {
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}><ListingTile listing={preview} locale={market?.locale ?? 'en-ZM'} theme={theme} /></View>
           <H2>Your shop page</H2>
           {storefrontLayouts.map((layout) => <Choice key={layout.id} selected={shopLayout === layout.id} title={layout.label} detail={layout.description} onPress={() => setShopLayout(layout.id)} />)}
-          <Row style={{ marginTop: 18 }}>
+          <Row style={{ marginTop: 16 }}>
             <Button label="Back" kind="quiet" onPress={() => setStep(1)} />
             <Button label="Review listing" onPress={() => setStep(3)} style={{ flex: 1 }} />
           </Row>
@@ -197,22 +197,22 @@ export default function StudioScreen() {
           <H2>Ready to go?</H2>
           <Card>
             {[['Type', type.label], ['Display', displayStyles.find((style) => style.id === displayStyle)?.label ?? ''], ['Shop layout', storefrontLayouts.find((layout) => layout.id === shopLayout)?.label ?? ''], ['Price', formatPrice(priceMinor, market?.currency ?? 'ZMW', market?.locale ?? 'en-ZM')], ['Photos', String(readyMedia.length)]].map(([label, value]) => (
-              <Row key={label} style={{ justifyContent: 'space-between', paddingVertical: 5 }}><P muted>{label}</P><P style={{ fontWeight: '600' }}>{value}</P></Row>
+              <Row key={label} style={{ justifyContent: 'space-between', paddingVertical: 4 }}><P muted>{label}</P><P style={{ fontWeight: '600' }}>{value}</P></Row>
             ))}
           </Card>
-          <View style={{ marginTop: 14, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}><ListingTile listing={preview} locale={market?.locale ?? 'en-ZM'} theme={theme} /></View>
-          {canSave && !canPublish && <P muted small style={{ marginTop: 12 }}>You can save this as a draft now and publish it once your seller account is approved.</P>}
+          <View style={{ marginTop: 16, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}><ListingTile listing={preview} locale={market?.locale ?? 'en-ZM'} theme={theme} /></View>
+          {canSave && !canPublish && <P muted small style={{ marginTop: 16 }}>You can save this as a draft now and publish it once your seller account is approved.</P>}
           {message && <Notice tone={message.tone}>{message.text}</Notice>}
           {message?.tone === 'success' && (
-            <Row style={{ marginTop: 12 }}>
+            <Row style={{ marginTop: 16 }}>
               <Button label="Your listings" kind="quiet" onPress={() => go('/sell/listings')} style={{ flex: 1 }} />
               <Button label="List another" onPress={() => { setStep(0); setProductType(null); setTitle(''); setDescription(''); setPrice(''); setQuantity('1'); setAttributes({}); setMedia([]); setMessage(null); }} style={{ flex: 1 }} />
             </Row>
           )}
           {message?.tone !== 'success' && canPublish && <Button label={saving ? 'Publishing…' : mediaBusy ? 'Waiting for uploads…' : 'Publish'} busy={saving} disabled={mediaBusy} onPress={() => void save(true)} style={{ marginTop: 16 }} />}
-          {message?.tone !== 'success' && canSave && <Button label="Save draft" kind="quiet" disabled={saving || mediaBusy} onPress={() => void save(false)} style={{ marginTop: 10 }} />}
+          {message?.tone !== 'success' && canSave && <Button label="Save draft" kind="quiet" disabled={saving || mediaBusy} onPress={() => void save(false)} style={{ marginTop: 8 }} />}
           {!canSave && notice?.action && <Button label={notice.action[0]} onPress={() => go(notice.action![1])} style={{ marginTop: 16 }} />}
-          <Button label="Back" kind="text" onPress={() => setStep(2)} style={{ alignSelf: 'center', marginTop: 6 }} />
+          <Button label="Back" kind="text" onPress={() => setStep(2)} style={{ alignSelf: 'center', marginTop: 4 }} />
         </View>
       )}
     </Screen>

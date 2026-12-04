@@ -124,7 +124,7 @@ export default function SupportQueuePanel({ token, canHandle }: { token: string;
         <article className={counts.overdue ? 'is-late' : undefined}><strong>{counts.overdue}</strong><span>Overdue</span></article>
         <article><strong>{counts.unassigned}</strong><span>Not assigned</span></article>
       </div>
-      <div className="review-actions" style={{ marginTop: 18, marginBottom: 18, gridTemplateColumns: 'auto' }}>
+      <div className="review-actions" style={{ marginTop: 16, marginBottom: 16, gridTemplateColumns: 'auto' }}>
         <div>
           {(['open', 'overdue', 'mine', 'resolved'] as const).map((item) => (
             <button key={item} type="button" aria-pressed={view === item} onClick={() => { setView(item); setOpenRef(null); }}>

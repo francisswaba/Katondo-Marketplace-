@@ -47,7 +47,7 @@ export default function AuctionBid({ auctionId, compact = false, onLoaded }: { a
 
   return (
     <View>
-      <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', justifyContent: 'space-between', padding: 16, borderRadius: 12, borderWidth: 1, borderColor: live ? theme.live : theme.line, backgroundColor: theme.surface, marginTop: 14 }}>
+      <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', justifyContent: 'space-between', padding: 16, borderRadius: 12, borderWidth: 1, borderColor: live ? theme.live : theme.line, backgroundColor: theme.surface, marginTop: 16 }}>
         <View>
           <P muted small>{auction.currentBidMinor === null ? 'Starting bid' : 'Current bid'}</P>
           <Text style={{ color: theme.ink, fontSize: 28, fontWeight: '800', fontFamily: rounded, letterSpacing: -0.8 }}>{money(auction.currentBidMinor ?? auction.startingBidMinor, auction.currency)}</Text>
@@ -69,21 +69,21 @@ export default function AuctionBid({ auctionId, compact = false, onLoaded }: { a
           <Field label="Your bid (K)" keyboardType="decimal-pad" value={amount} onChangeText={(value) => { touched.current = true; setAmount(value); }} hint={`Bid ${money(auction.minNextBidMinor, auction.currency)} or more.`} />
           <Row style={{ flexWrap: 'wrap', marginTop: 8 }}>
             {quick.map((value) => (
-              <Pressable key={value} accessibilityRole="button" onPress={() => { touched.current = true; setAmount(String(value / 100)); }} style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, borderWidth: 1, borderColor: theme.line, backgroundColor: theme.surface }}>
+              <Pressable key={value} accessibilityRole="button" onPress={() => { touched.current = true; setAmount(String(value / 100)); }} style={{ paddingHorizontal: 16, paddingVertical: 8, borderRadius: 12, borderWidth: 1, borderColor: theme.line, backgroundColor: theme.surface }}>
                 <Text style={{ color: theme.ink, fontWeight: '700', fontSize: 13 }}>{money(value, auction.currency)}</Text>
               </Pressable>
             ))}
           </Row>
           {signedIn && viewer?.needsPhone && <Field label="Your phone, so the seller can reach you if you win" keyboardType="phone-pad" value={phone} onChangeText={setPhone} placeholder="097 123 4567" />}
           {flash && <Notice tone={flash.tone}>{flash.text}</Notice>}
-          <Button label={!signedIn ? 'Sign in to bid' : busy ? 'Placing bid…' : `Bid K${Number(amount.replace(/[^\d.]/g, '') || 0).toLocaleString('en-ZM')}`} busy={busy} onPress={() => void bid()} style={{ marginTop: 12 }} />
+          <Button label={!signedIn ? 'Sign in to bid' : busy ? 'Placing bid…' : `Bid K${Number(amount.replace(/[^\d.]/g, '') || 0).toLocaleString('en-ZM')}`} busy={busy} onPress={() => void bid()} style={{ marginTop: 16 }} />
           <P muted small style={{ marginTop: 8 }}>{data.paysThroughKatondo ? 'A bid is a promise to buy. If you win, you pay through Katondo within 48 hours.' : 'A bid is a promise to buy. If you win, you pay the seller directly when you collect it.'}</P>
         </View>
       )}
-      <Text accessibilityRole="header" style={{ color: theme.ink, fontSize: 17, fontWeight: '700', marginTop: 20, marginBottom: 6 }}>Bids</Text>
+      <Text accessibilityRole="header" style={{ color: theme.ink, fontSize: 17, fontWeight: '700', marginTop: 24, marginBottom: 4 }}>Bids</Text>
       {!bids.length && <P muted>No bids yet.</P>}
       {bids.slice(0, compact ? 5 : 25).map((item, index) => (
-        <Row key={item.id} style={{ justifyContent: 'space-between', paddingVertical: 10, borderTopWidth: index ? 1 : 0, borderTopColor: theme.line }}>
+        <Row key={item.id} style={{ justifyContent: 'space-between', paddingVertical: 8, borderTopWidth: index ? 1 : 0, borderTopColor: theme.line }}>
           <View><Text style={{ color: item.mine ? theme.brand : theme.ink, fontWeight: '700' }}>{item.label}{index === 0 && live ? ' · leading' : ''}</Text><P muted small>{dateTime(item.at)}</P></View>
           <Text style={{ color: theme.ink, fontWeight: '800', fontFamily: rounded, fontSize: 16 }}>{money(item.amountMinor, auction.currency)}</Text>
         </Row>

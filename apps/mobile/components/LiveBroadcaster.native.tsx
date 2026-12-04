@@ -66,11 +66,11 @@ export default function LiveBroadcaster({ url, onState }: BroadcasterProps) {
           foregroundServiceIcon="" pictureInPictureEnabled={false}
           hybridRef={hybridRef}
         />
-        <View style={{ position: 'absolute', top: 12, left: 12, backgroundColor: state === 'sending' ? theme.live : 'rgba(0,0,0,0.6)', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12 }}>
+        <View style={{ position: 'absolute', top: 12, left: 12, backgroundColor: state === 'sending' ? theme.live : 'rgba(0,0,0,0.6)', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12 }}>
           <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>{state === 'sending' ? '● ' : ''}{label[state]}</Text>
         </View>
       </View>
-      <Row style={{ marginTop: 12 }}>
+      <Row style={{ marginTop: 16 }}>
         {live
           ? <Button label="Stop sending video" kind="quiet" onPress={stop} style={{ flex: 1 }} />
           : <Button label="Start sending video" onPress={start} style={{ flex: 1 }} />}

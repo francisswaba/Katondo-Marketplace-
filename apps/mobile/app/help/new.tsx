@@ -85,13 +85,13 @@ export default function NewRequestScreen() {
       )}
       {category ? (
         <>
-          <Field label="Title" maxLength={supportSummaryMaxLength} value={summary} onChangeText={setSummary} placeholder="For example: Phone arrived with a cracked screen" style={{ marginTop: 22 }} />
+          <Field label="Title" maxLength={supportSummaryMaxLength} value={summary} onChangeText={setSummary} placeholder="For example: Phone arrived with a cracked screen" style={{ marginTop: 24 }} />
           <Field label="What happened?" multiline maxLength={supportMessageMaxLength} value={details} onChangeText={setDetails} placeholder={placeholders[category]} hint={`${details.length.toLocaleString('en')} / ${supportMessageMaxLength.toLocaleString('en')}`} />
-          <P muted small style={{ marginTop: 10 }}>Don’t include passwords, card numbers or PINs. Katondo will never ask for them.</P>
+          <P muted small style={{ marginTop: 8 }}>Don’t include passwords, card numbers or PINs. Katondo will never ask for them.</P>
         </>
       ) : null}
       {error ? <Notice tone="error"><Text style={{ color: theme.ink }}>{error}{existing ? <Text style={{ color: theme.brand, fontWeight: '700' }} onPress={() => go(`/help/${existing}`)}>  Open {existing}</Text> : null}</Text></Notice> : null}
-      <Button label={sending ? 'Sending…' : 'Send request'} busy={sending} disabled={!category || (isReport && !params.subject) || (reporting && !reportReason) || (category === 'privacy_request' && !privacyType)} onPress={() => void submit()} style={{ marginTop: 18 }} />
+      <Button label={sending ? 'Sending…' : 'Send request'} busy={sending} disabled={!category || (isReport && !params.subject) || (reporting && !reportReason) || (category === 'privacy_request' && !privacyType)} onPress={() => void submit()} style={{ marginTop: 16 }} />
     </Screen>
   );
 }

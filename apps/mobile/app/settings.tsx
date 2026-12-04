@@ -62,14 +62,14 @@ export default function SettingsScreen() {
         <Card style={{ borderColor: theme.danger }}>
           <P style={{ fontWeight: '800' }}>Your account is closing</P>
           <P small muted style={{ marginTop: 4 }}>Your profile, shop and listings are hidden. On {data.account.deletionDueAt ? new Date(data.account.deletionDueAt).toLocaleDateString('en-ZM', { day: 'numeric', month: 'long', year: 'numeric' }) : 'the closing date'} Katondo permanently removes your details. Until then you can change your mind.</P>
-          <Button label="Restore my account" busy={saving} onPress={() => void account('restore')} style={{ marginTop: 12 }} />
+          <Button label="Restore my account" busy={saving} onPress={() => void account('restore')} style={{ marginTop: 16 }} />
         </Card>
       )}
 
       <H2>Your details</H2>
       <Card>
         {[['Name', data.account.displayName], ['Email', data.account.email], ['Phone', data.account.phone]].map(([label, value]) => (
-          <View key={label} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6 }}><P muted>{label}</P><P style={{ flexShrink: 1, textAlign: 'right' }}>{value || 'Not provided'}</P></View>
+          <View key={label} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 }}><P muted>{label}</P><P style={{ flexShrink: 1, textAlign: 'right' }}>{value || 'Not provided'}</P></View>
         ))}
       </Card>
       <P muted small style={{ marginTop: 8 }}>Katondo never sees your password. To change it, sign out, choose Sign in, then “Forgot password?”. If you signed up with Google or Facebook, manage your password with them.</P>
@@ -79,7 +79,7 @@ export default function SettingsScreen() {
 
       <H2>Notifications</H2>
       <Toggle label="Phone notifications" detail="Alerts for orders, messages, auctions and payments on phones where you’ve allowed them." value={prefs.pushNotifications !== false} onChange={(value) => update('pushNotifications', value)} />
-      {phonePush === 'undetermined' && <Button label="Allow notifications on this phone" kind="quiet" onPress={() => void registerPush(api, true).then(setPhonePush).catch(() => undefined)} style={{ marginTop: 10 }} />}
+      {phonePush === 'undetermined' && <Button label="Allow notifications on this phone" kind="quiet" onPress={() => void registerPush(api, true).then(setPhonePush).catch(() => undefined)} style={{ marginTop: 8 }} />}
       {phonePush === 'denied' && <P muted small style={{ marginTop: 8 }}>Notifications are blocked for Katondo on this phone. Allow them in your phone’s settings.</P>}
       <H2>Emails</H2>
       <Toggle label="Auction emails" detail="When you’re outbid, and when a shop you follow starts an auction or goes live." value={prefs.auctionEmails !== false} onChange={(value) => update('auctionEmails', value)} />
@@ -88,9 +88,9 @@ export default function SettingsScreen() {
       <Toggle label="Message emails" detail="When someone messages you. At most one per conversation every 30 minutes." value={prefs.messageEmails !== false} onChange={(value) => update('messageEmails', value)} />
       <Toggle label="Offers and discovery" detail="Optional promotions, recommendations and marketplace news." value={prefs.marketingEmails} onChange={(value) => update('marketingEmails', value)} />
       {prefs.available.seller && <Toggle label="Seller activity" detail="Listing and storefront notifications." value={prefs.sellerActivityAlerts} onChange={(value) => update('sellerActivityAlerts', value)} />}
-      <P muted small style={{ marginTop: 10 }}>Order emails always go out, because they tell you what’s happening with your money and items.</P>
+      <P muted small style={{ marginTop: 8 }}>Order emails always go out, because they tell you what’s happening with your money and items.</P>
 
-      <H2 style={{ marginTop: 28 }}>How Katondo uses your activity</H2>
+      <H2 style={{ marginTop: 32 }}>How Katondo uses your activity</H2>
       <Toggle
         label="Activity measurement"
         detail="Lets Katondo count which screens and features you use, so we can see what works and fix what doesn’t. Kept 30 days, never used to profile you or to decide anything about your account. Turn it off and we stop counting yours."
@@ -102,10 +102,10 @@ export default function SettingsScreen() {
 
       {data.account.status !== 'pending_deletion' && !prefs.available.staff && (
         <>
-          <H2 style={{ marginTop: 36 }}>Close your account</H2>
+          <H2 style={{ marginTop: 40 }}>Close your account</H2>
           <P muted small>Your profile, shop and listings are hidden straight away. You have {accountRestoreDays} days to change your mind: sign in and choose Restore my account. After that, Katondo permanently removes your name, contact details and messages. Records the law requires us to keep, such as completed orders, are kept without your contact details. Finish or cancel any open orders first.</P>
           <Field label="Type CLOSE to confirm" autoCapitalize="characters" autoCorrect={false} value={closeText} onChangeText={setCloseText} />
-          <Button label="Close my account" kind="danger" busy={saving} disabled={closeText.trim().toUpperCase() !== 'CLOSE'} onPress={() => void account('close')} style={{ marginTop: 12 }} />
+          <Button label="Close my account" kind="danger" busy={saving} disabled={closeText.trim().toUpperCase() !== 'CLOSE'} onPress={() => void account('close')} style={{ marginTop: 16 }} />
         </>
       )}
       <Button label="Sign out" kind="text" onPress={() => void signOut()} style={{ alignSelf: 'center', marginTop: 24 }} />

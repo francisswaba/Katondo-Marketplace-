@@ -60,7 +60,7 @@ export default function AnalyticsPanel({ token }: { token: string }) {
       <div className="event-table">
         {data.topListings.map((item) => (
           <article key={item.listingId} style={columns(4)}>
-            <div><strong>{item.title}</strong><div role="img" aria-label={`${item.views} views`} style={{ height: 6, marginTop: 6, borderRadius: 999, background: 'var(--malachite)', width: `${Math.max(4, (item.views / maxViews) * 100)}%` }} /></div>
+            <div><strong>{item.title}</strong><div role="img" aria-label={`${item.views} views`} style={{ height: 6, marginTop: 4, borderRadius: 999, background: 'var(--malachite)', width: `${Math.max(4, (item.views / maxViews) * 100)}%` }} /></div>
             <span>{item.views} views</span><span>{item.saves} saved</span><span>{item.cartAdds} to cart</span>
           </article>
         ))}

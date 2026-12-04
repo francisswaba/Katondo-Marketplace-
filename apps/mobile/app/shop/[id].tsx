@@ -72,18 +72,18 @@ export default function ShopScreen() {
         </View>
       </View>
       {storefront.verificationStatus === 'verified' && <Text style={s.verified}>Verified seller</Text>}
-      <View style={{ marginTop: 14 }}><SaveButton kind="shop" id={storefront.id} name={storefront.displayName} /></View>
+      <View style={{ marginTop: 16 }}><SaveButton kind="shop" id={storefront.id} name={storefront.displayName} /></View>
 
       {!listings.length && <Text style={[s.muted, { marginTop: 24 }]}>This shop hasn’t listed anything yet.</Text>}
 
       {listings.length > 0 && storefront.layout === 'list' && (
-        <View style={{ gap: 12, marginTop: 22 }}>
+        <View style={{ gap: 8, marginTop: 24 }}>
           {listings.map((listing) => <ListingTile key={listing.id} listing={{ ...listing, displayStyle: 'spec' }} locale={market.locale} theme={theme} />)}
         </View>
       )}
 
       {listings.length > 0 && storefront.layout === 'editorial' && (
-        <View style={{ marginTop: 22, gap: 22 }}>
+        <View style={{ marginTop: 24, gap: 24 }}>
           <ListingTile listing={{ ...feature, displayStyle: 'spotlight' }} locale={market.locale} theme={theme} />
           {others.length > 0 && (
             <View style={s.grid}>
@@ -104,13 +104,13 @@ export default function ShopScreen() {
       )}
 
       {listings.length > 0 && storefront.layout === 'grid' && (
-        <View style={[s.grid, { marginTop: 22 }]}>
+        <View style={[s.grid, { marginTop: 24 }]}>
           {listings.map((listing) => <ListingTile key={listing.id} listing={{ ...listing, displayStyle: 'classic' }} locale={market.locale} theme={theme} />)}
         </View>
       )}
 
       {listings.length > 0 && (
-        <Text style={[s.muted, { marginTop: 20 }]}>
+        <Text style={[s.muted, { marginTop: 24 }]}>
           {listings.length} {listings.length === 1 ? 'listing' : 'listings'} from {formatPrice(Math.min(...listings.map((item) => item.priceMinor)), market.currency, market.locale)}
         </Text>
       )}
@@ -133,10 +133,10 @@ const styles = (t: Theme) => StyleSheet.create({
   avatarText: { color: '#fff', fontSize: 30, fontWeight: '800' },
   name: { color: t.ink, fontSize: 30, fontWeight: '800', letterSpacing: -1, lineHeight: 33 },
   muted: { color: t.muted, fontSize: 14 },
-  ratingRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 },
+  ratingRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
   ratingText: { color: t.ink, fontSize: 14, fontWeight: '700', fontFamily: rounded },
-  verified: { alignSelf: 'flex-start', marginTop: 14, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, overflow: 'hidden', backgroundColor: t.brandPale, color: t.brand, fontSize: 13, fontWeight: '600' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 22 },
-  compact: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 12, backgroundColor: t.surface, borderWidth: 1, borderColor: t.line },
+  verified: { alignSelf: 'flex-start', marginTop: 16, paddingHorizontal: 16, paddingVertical: 4, borderRadius: 12, overflow: 'hidden', backgroundColor: t.brandPale, color: t.brand, fontSize: 13, fontWeight: '600' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 24 },
+  compact: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: 8, padding: 8, borderRadius: 12, backgroundColor: t.surface, borderWidth: 1, borderColor: t.line },
   compactTitle: { color: t.ink, fontSize: 15, fontWeight: '600' },
 });

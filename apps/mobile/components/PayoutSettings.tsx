@@ -34,14 +34,14 @@ export default function PayoutSettings({ api }: { api: Api }) {
     <Card style={{ marginTop: 24 }}>
       <H2 style={{ marginTop: 0 }}>Getting paid</H2>
       <P muted small>When a buyer pays through Katondo, we hold the money until they confirm they have the item, then send it to your mobile money{details.commissionPercent ? `, less ${details.commissionPercent}% commission` : ''}.{details.payoutsOn ? '' : ' Payouts start soon; until then they wait here, safely.'}</P>
-      <P style={{ marginTop: 10, fontWeight: '600' }}>{details.phone ? `Paid to ${details.phone} (${details.network?.toUpperCase()})` : 'Add the number you want to be paid on.'}</P>
+      <P style={{ marginTop: 8, fontWeight: '600' }}>{details.phone ? `Paid to ${details.phone} (${details.network?.toUpperCase()})` : 'Add the number you want to be paid on.'}</P>
       {[['mtn', 'MTN MoMo'], ['airtel', 'Airtel Money'], ['zamtel', 'Zamtel Kwacha']].map(([id, name]) => <Choice key={id} selected={network === id} title={name} onPress={() => setNetwork(id)} />)}
       <Field label={details.phone ? 'New number' : 'Mobile money number'} keyboardType="phone-pad" value={phone} onChangeText={setPhone} placeholder="096 123 4567" />
-      <Button label={details.phone ? 'Change number' : 'Save'} kind="quiet" disabled={!network || !phone.trim()} onPress={() => void save()} style={{ marginTop: 12 }} />
+      <Button label={details.phone ? 'Change number' : 'Save'} kind="quiet" disabled={!network || !phone.trim()} onPress={() => void save()} style={{ marginTop: 16 }} />
       <P muted small style={{ marginTop: 8 }}>Use a number registered in your own name. We email you whenever it changes.</P>
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
       {details.payouts.map((payout) => (
-        <View key={`${payout.reference}-${payout.createdAt}`} style={{ paddingVertical: 10, borderTopWidth: 1, borderTopColor: theme.line, marginTop: 8 }}>
+        <View key={`${payout.reference}-${payout.createdAt}`} style={{ paddingVertical: 8, borderTopWidth: 1, borderTopColor: theme.line, marginTop: 8 }}>
           <Row style={{ justifyContent: 'space-between' }}><Text style={{ color: theme.ink }}>{payout.reference}</Text><Text style={{ color: theme.ink, fontWeight: '800' }}>{money(payout.amountMinor, payout.currency)}</Text></Row>
           <P muted small>{statusWords[payout.status] ?? payout.status}{payout.paidAt ? ` ${shortDate(payout.paidAt)}` : ''}{payout.status === 'on_hold' && payout.holdReason ? `: ${payout.holdReason}` : ''}</P>
         </View>

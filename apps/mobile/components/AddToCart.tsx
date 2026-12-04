@@ -12,7 +12,7 @@ export default function AddToCart({ listingId, available }: { listingId: string;
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
 
-  if (available < 1) return <Button label="Sold out" disabled onPress={() => undefined} style={{ marginTop: 20 }} />;
+  if (available < 1) return <Button label="Sold out" disabled onPress={() => undefined} style={{ marginTop: 24 }} />;
 
   async function add(checkout: boolean) {
     if (!signedIn) { await signIn(); return; }
@@ -27,16 +27,16 @@ export default function AddToCart({ listingId, available }: { listingId: string;
 
   const max = Math.min(available, 20);
   return (
-    <View style={{ marginTop: 20 }}>
+    <View style={{ marginTop: 24 }}>
       {available > 1 && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 12 }} accessibilityLabel={`Quantity ${quantity}`}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginBottom: 16 }} accessibilityLabel={`Quantity ${quantity}`}>
           <Text style={{ color: theme.muted, fontSize: 14 }}>Quantity</Text>
           <Stepper sign="−" label="One fewer" disabled={quantity <= 1} onPress={() => setQuantity(quantity - 1)} />
           <Text style={{ color: theme.ink, fontSize: 17, fontWeight: '700', minWidth: 24, textAlign: 'center' }}>{quantity}</Text>
           <Stepper sign="+" label="One more" disabled={quantity >= max} onPress={() => setQuantity(quantity + 1)} />
         </View>
       )}
-      <View style={{ flexDirection: 'row', gap: 10 }}>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
         <Button label="Buy now" busy={busy} onPress={() => void add(true)} style={{ flex: 1 }} />
         <Button label="Add to cart" kind="quiet" disabled={busy} onPress={() => void add(false)} style={{ flex: 1 }} />
       </View>

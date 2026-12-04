@@ -72,7 +72,7 @@ export default function PayScreen() {
 
   if (ready && !signedIn) return <Screen><SignInNeeded title="Pay" text="Sign in to pay for your order." /></Screen>;
   if (!summary) return <Screen><H1>Pay</H1>{error ? <Notice tone="error">{error}</Notice> : <Loading />}</Screen>;
-  if (!summary.amountMinor) return <Screen><H1>Nothing to pay</H1><P muted>These orders are already paid or cancelled.</P><Button label="Your orders" onPress={() => go('/orders')} style={{ marginTop: 14, alignSelf: 'flex-start' }} /></Screen>;
+  if (!summary.amountMinor) return <Screen><H1>Nothing to pay</H1><P muted>These orders are already paid or cancelled.</P><Button label="Your orders" onPress={() => go('/orders')} style={{ marginTop: 16, alignSelf: 'flex-start' }} /></Screen>;
   const waiting = Boolean(paymentId) && (!payment || payment.status === 'pending');
   const cardWait = waiting && method === 'card';
   const canCard = summary.methods?.includes('card');
@@ -81,42 +81,42 @@ export default function PayScreen() {
     <Screen>
       <H1>Pay {money(summary.amountMinor, summary.currency)}</H1>
       {summary.orders.filter((order) => order.status === 'awaiting_payment').map((order) => (
-        <Row key={order.id} style={{ justifyContent: 'space-between', marginTop: 6 }}><P style={{ flex: 1 }}>{order.title} · {order.sellerName}</P><P>{money(order.totalMinor, summary.currency)}</P></Row>
+        <Row key={order.id} style={{ justifyContent: 'space-between', marginTop: 4 }}><P style={{ flex: 1 }}>{order.title} · {order.sellerName}</P><P>{money(order.totalMinor, summary.currency)}</P></Row>
       ))}
-      <P muted small style={{ marginTop: 10 }}>Katondo holds your money until you confirm you have your items.{summary.dueAt ? ` Pay by ${dateTime(summary.dueAt)}, or the order is cancelled.` : ''}</P>
+      <P muted small style={{ marginTop: 8 }}>Katondo holds your money until you confirm you have your items.{summary.dueAt ? ` Pay by ${dateTime(summary.dueAt)}, or the order is cancelled.` : ''}</P>
       {cardWait ? (
-        <Card style={{ alignItems: 'center', paddingVertical: 28, marginTop: 18 }}>
+        <Card style={{ alignItems: 'center', paddingVertical: 32, marginTop: 16 }}>
           <ActivityIndicator size="large" color={theme.brand} />
-          <Text accessibilityRole="header" style={{ color: theme.ink, fontSize: 20, fontWeight: '800', marginTop: 12 }}>Confirming your payment</Text>
-          <P style={{ textAlign: 'center', marginTop: 6 }}>If you finished paying, this takes a few seconds.</P>
+          <Text accessibilityRole="header" style={{ color: theme.ink, fontSize: 20, fontWeight: '800', marginTop: 16 }}>Confirming your payment</Text>
+          <P style={{ textAlign: 'center', marginTop: 4 }}>If you finished paying, this takes a few seconds.</P>
           <Button label="I closed the card form. Start again" kind="text" onPress={() => { setPaymentId(null); setPayment(null); }} style={{ marginTop: 8 }} />
         </Card>
       ) : waiting ? (
-        <Card style={{ alignItems: 'center', paddingVertical: 28, marginTop: 18 }}>
+        <Card style={{ alignItems: 'center', paddingVertical: 32, marginTop: 16 }}>
           <ActivityIndicator size="large" color={theme.brand} />
-          <Text accessibilityRole="header" style={{ color: theme.ink, fontSize: 20, fontWeight: '800', marginTop: 12 }}>Check your phone</Text>
-          <P style={{ textAlign: 'center', marginTop: 6 }}>Approve the payment of {money(summary.amountMinor, summary.currency)} with your mobile money PIN.</P>
+          <Text accessibilityRole="header" style={{ color: theme.ink, fontSize: 20, fontWeight: '800', marginTop: 16 }}>Check your phone</Text>
+          <P style={{ textAlign: 'center', marginTop: 4 }}>Approve the payment of {money(summary.amountMinor, summary.currency)} with your mobile money PIN.</P>
           <P muted small style={{ textAlign: 'center', marginTop: 8 }}>No prompt after a minute? Dial your network’s mobile money menu to see pending approvals.</P>
         </Card>
       ) : (
         <View>
           {payment?.status === 'failed' && <Notice tone="error">{`${payment.failureReason || 'The payment didn’t go through.'}${payment.failureReason?.includes('Contact support') ? '' : ' No money was taken. You can try again.'}`}</Notice>}
           {canCard && <>
-            <Text style={{ color: theme.ink, fontSize: 15, fontWeight: '700', marginTop: 18 }}>How do you want to pay?</Text>
+            <Text style={{ color: theme.ink, fontSize: 15, fontWeight: '700', marginTop: 16 }}>How do you want to pay?</Text>
             <Choice selected={method === 'mobile_money'} title="Mobile money" onPress={() => { setMethod('mobile_money'); setError(''); }} />
             <Choice selected={method === 'card'} title="Visa or Mastercard" onPress={() => { setMethod('card'); setError(''); }} />
           </>}
           {method === 'mobile_money' && <>
-            <Text style={{ color: theme.ink, fontSize: 15, fontWeight: '700', marginTop: 18 }}>Your mobile money network</Text>
+            <Text style={{ color: theme.ink, fontSize: 15, fontWeight: '700', marginTop: 16 }}>Your mobile money network</Text>
             {summary.networks.map((item) => <Choice key={item.id} selected={network === item.id} title={item.name} onPress={() => setNetwork(item.id)} />)}
             <Field label="Mobile money number" keyboardType="phone-pad" autoComplete="tel" value={phone} onChangeText={(value) => { setPhone(value); const g = guess(value); if (g) setNetwork(g); }} placeholder="097 123 4567" />
           </>}
           {error ? <Notice tone="error">{error}</Notice> : null}
           <Button label={busy ? 'Opening…' : method === 'card' ? `Pay ${money(summary.amountMinor, summary.currency)} by card` : 'Send payment request'} busy={busy} disabled={method === 'mobile_money' && (!network || !phone.trim())} onPress={() => void pay()} style={{ marginTop: 16 }} />
-          <P muted small style={{ marginTop: 10 }}>{method === 'card' ? 'You type your card details into our payment partner’s secure form. Katondo never sees or stores your card number.' : 'Katondo never asks for your PIN. You only enter it in your network’s own prompt.'}</P>
+          <P muted small style={{ marginTop: 8 }}>{method === 'card' ? 'You type your card details into our payment partner’s secure form. Katondo never sees or stores your card number.' : 'Katondo never asks for your PIN. You only enter it in your network’s own prompt.'}</P>
         </View>
       )}
-      <Button label="Pay later from your orders" kind="text" onPress={() => go('/orders')} style={{ alignSelf: 'center', marginTop: 10 }} />
+      <Button label="Pay later from your orders" kind="text" onPress={() => go('/orders')} style={{ alignSelf: 'center', marginTop: 8 }} />
     </Screen>
   );
 }

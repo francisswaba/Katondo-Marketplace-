@@ -59,7 +59,7 @@ export default function StartAuctionScreen() {
       <Choice selected={later === 'now'} title="Now" onPress={() => setLater('now')} />
       <Choice selected={later === 'later'} title="Later" detail={`In ${startIn} hour${startIn === 1 ? '' : 's'}`} onPress={() => setLater('later')} />
       {later === 'later' && <Tabs value={String(startIn)} onChange={(value) => setStartIn(Number(value))} options={[['1', '1 hour'], ['2', '2 hours'], ['6', '6 hours'], ['24', 'Tomorrow']]} />}
-      <P muted small style={{ marginTop: 12 }}>If the highest bid reaches your reserve (or there’s no reserve), the item is sold to that bidder and an order is made. A bid in the last 2 minutes adds 2 more. You can cancel only until the first bid. People who follow your shop are told when it starts.</P>
+      <P muted small style={{ marginTop: 16 }}>If the highest bid reaches your reserve (or there’s no reserve), the item is sold to that bidder and an order is made. A bid in the last 2 minutes adds 2 more. You can cancel only until the first bid. People who follow your shop are told when it starts.</P>
       {error ? <Notice tone="error">{error}</Notice> : null}
       <Button label={busy ? 'Starting…' : later === 'now' ? 'Start auction' : 'Schedule auction'} busy={busy} onPress={() => void start()} style={{ marginTop: 16 }} />
     </Screen>

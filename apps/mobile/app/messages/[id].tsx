@@ -97,29 +97,29 @@ export default function ThreadScreen() {
 
   return (
     <Screen scroll={false}>
-      <View style={{ paddingHorizontal: 18, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: theme.line }}>
+      <View style={{ paddingHorizontal: 16, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: theme.line }}>
         <Row style={{ justifyContent: 'space-between' }}>
           <View style={{ flex: 1 }}>
             <Text accessibilityRole="header" style={{ color: theme.ink, fontSize: 18, fontWeight: '800' }}>{title}</Text>
             <Text style={{ color: theme.brand, fontSize: 13, fontWeight: '600' }} numberOfLines={1} onPress={link ? () => go(`/listing/${link}`) : undefined}>{subtitle}</Text>
           </View>
-          {thread && <Row style={{ gap: 14 }}><Button label="Report" kind="text" onPress={() => setReporting(!reporting)} /><Button label={thread.blockedByMe ? 'Unblock' : 'Block'} kind="text" onPress={toggleBlock} /></Row>}
+          {thread && <Row style={{ gap: 16 }}><Button label="Report" kind="text" onPress={() => setReporting(!reporting)} /><Button label={thread.blockedByMe ? 'Unblock' : 'Block'} kind="text" onPress={toggleBlock} /></Row>}
         </Row>
       </View>
-      <ScrollView ref={scroller} style={{ flex: 1 }} contentContainerStyle={{ padding: 18, gap: 8 }} onContentSizeChange={() => scroller.current?.scrollToEnd({ animated: false })} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={scroller} style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 8 }} onContentSizeChange={() => scroller.current?.scrollToEnd({ animated: false })} keyboardShouldPersistTaps="handled">
         {reporting && thread && (
-          <View style={{ marginBottom: 12 }}>
+          <View style={{ marginBottom: 16 }}>
             <P style={{ fontWeight: '700' }}>Why are you reporting this conversation?</P>
             {reportReasons.map(([key, label]) => <Choice key={key} selected={reason === key} title={label} onPress={() => setReason(key)} />)}
             <Field label="Anything else we should know? (optional)" multiline maxLength={1000} value={details} onChangeText={setDetails} />
             <P muted small style={{ marginTop: 8 }}>Katondo staff will be able to read this conversation to look into it.</P>
-            <Row style={{ marginTop: 10 }}><Button label="Send report" onPress={() => void sendReport()} /><Button label="Cancel" kind="text" onPress={() => setReporting(false)} /></Row>
+            <Row style={{ marginTop: 8 }}><Button label="Send report" onPress={() => void sendReport()} /><Button label="Cancel" kind="text" onPress={() => setReporting(false)} /></Row>
           </View>
         )}
         {!thread && <Notice><P small>Keep chatting and paying on Katondo. Never send a deposit by mobile money or bank transfer before you’ve seen the item.</P></Notice>}
         {thread?.messages.map((message) => (
           <View key={message.id} style={{ alignItems: message.mine ? 'flex-end' : 'flex-start' }}>
-            <View style={{ maxWidth: '82%', paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12, borderBottomRightRadius: message.mine ? 6 : 18, borderBottomLeftRadius: message.mine ? 18 : 6, backgroundColor: message.mine ? theme.brand : theme.surface, borderWidth: message.mine ? 0 : 1, borderColor: theme.line }}>
+            <View style={{ maxWidth: '82%', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 12, borderBottomRightRadius: message.mine ? 6 : 18, borderBottomLeftRadius: message.mine ? 18 : 6, backgroundColor: message.mine ? theme.brand : theme.surface, borderWidth: message.mine ? 0 : 1, borderColor: theme.line }}>
               <Text style={{ color: message.mine ? '#fff' : theme.ink, fontSize: 15, lineHeight: 21, fontStyle: message.removed ? 'italic' : 'normal' }}>{message.removed ? 'Message removed by Katondo' : message.body}</Text>
               <Text style={{ color: message.mine ? 'rgba(255,255,255,0.75)' : theme.muted, fontSize: 11, marginTop: 4, alignSelf: 'flex-end' }}>{timeLabel(message.createdAt)}</Text>
             </View>
@@ -130,13 +130,13 @@ export default function ThreadScreen() {
         {error ? <Notice tone="error">{error}</Notice> : null}
       </ScrollView>
       {thread?.closed
-        ? <P muted style={{ padding: 18, paddingBottom: insets.bottom + 18 }}>{thread.blockedByMe ? `You blocked ${thread.counterpartName}. Unblock them to send messages.` : 'You can’t send messages in this conversation.'}</P>
+        ? <P muted style={{ padding: 16, paddingBottom: insets.bottom + 18 }}>{thread.blockedByMe ? `You blocked ${thread.counterpartName}. Unblock them to send messages.` : 'You can’t send messages in this conversation.'}</P>
         : (
-          <View style={{ padding: 12, paddingBottom: insets.bottom + 12, borderTopWidth: 1, borderTopColor: theme.line, backgroundColor: theme.paper }}>
+          <View style={{ padding: 16, paddingBottom: insets.bottom + 12, borderTopWidth: 1, borderTopColor: theme.line, backgroundColor: theme.paper }}>
             {!thread && (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 10 }}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 8 }}>
                 {quickStarts.map((text) => (
-                  <Pressable key={text} accessibilityRole="button" onPress={() => setDraft(text)} style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12, borderWidth: 1, borderColor: theme.line, backgroundColor: theme.surface }}>
+                  <Pressable key={text} accessibilityRole="button" onPress={() => setDraft(text)} style={{ paddingHorizontal: 16, paddingVertical: 8, borderRadius: 12, borderWidth: 1, borderColor: theme.line, backgroundColor: theme.surface }}>
                     <Text style={{ color: theme.ink, fontSize: 14 }}>{text}</Text>
                   </Pressable>
                 ))}
@@ -144,7 +144,7 @@ export default function ThreadScreen() {
             )}
             <Row style={{ alignItems: 'flex-end' }}>
               <TextInput value={draft} onChangeText={setDraft} multiline maxLength={messageMaxLength} placeholder="Write a message" placeholderTextColor={theme.muted} accessibilityLabel="Message"
-                style={{ flex: 1, minHeight: 46, maxHeight: 130, borderRadius: 23, borderWidth: 1, borderColor: theme.line, backgroundColor: theme.surface, color: theme.ink, fontSize: 16, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 10 }} />
+                style={{ flex: 1, minHeight: 46, maxHeight: 130, borderRadius: 23, borderWidth: 1, borderColor: theme.line, backgroundColor: theme.surface, color: theme.ink, fontSize: 16, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 8 }} />
               <Button label="Send" busy={sending} disabled={!draft.trim()} onPress={() => void send()} style={{ minHeight: 46 }} />
             </Row>
           </View>

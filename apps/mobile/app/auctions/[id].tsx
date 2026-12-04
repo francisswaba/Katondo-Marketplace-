@@ -15,13 +15,13 @@ export default function AuctionScreen() {
   return (
     <Screen>
       {listing && <TypeArt type={listing.productType} height={280} radius={24} uri={photoAt(listing, 0, 'full')} />}
-      {listing && <Text accessibilityRole="header" style={{ color: theme.ink, fontSize: 28, fontWeight: '800', letterSpacing: -0.9, marginTop: 14 }}>{listing.title}</Text>}
+      {listing && <Text accessibilityRole="header" style={{ color: theme.ink, fontSize: 28, fontWeight: '800', letterSpacing: -0.9, marginTop: 16 }}>{listing.title}</Text>}
       {detail && <P muted>From <Text style={{ color: theme.brand, fontWeight: '600' }} onPress={() => go(`/shop/${detail.auction.sellerId}`)}>{detail.auction.sellerName}</Text> · {listing?.condition}</P>}
       <AuctionBid auctionId={String(id)} onLoaded={setDetail} />
       {listing && (
-        <View style={{ marginTop: 18 }}>
+        <View style={{ marginTop: 16 }}>
           <Text style={{ color: theme.ink, fontSize: 17, fontWeight: '700' }}>About this item</Text>
-          <P muted style={{ marginTop: 6 }}>{listing.description}</P>
+          <P muted style={{ marginTop: 4 }}>{listing.description}</P>
           <Button label="See the full listing" kind="text" onPress={() => go(`/listing/${listing.id}`)} style={{ alignSelf: 'flex-start' }} />
         </View>
       )}

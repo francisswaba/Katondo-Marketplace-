@@ -103,7 +103,7 @@ export default function ConversationReportsPanel({ token }: { token: string }) {
         <span>{enabled ? 'Messaging is on' : 'Messaging is switched off'}</span>
       </div>
       <p className="section-copy">Conversations are private. You can read one only when someone has reported it, and every time you open it is recorded in the audit history.</p>
-      <div className="review-actions" style={{ marginTop: 0, marginBottom: 18, gridTemplateColumns: 'auto' }}>
+      <div className="review-actions" style={{ marginTop: 0, marginBottom: 16, gridTemplateColumns: 'auto' }}>
         <div>
           <button type="button" aria-pressed={status === 'open'} onClick={() => setStatus('open')}>Open</button>
           <button type="button" aria-pressed={status === 'resolved'} onClick={() => setStatus('resolved')}>Resolved</button>

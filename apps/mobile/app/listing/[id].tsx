@@ -64,7 +64,7 @@ export default function ListingScreen() {
     <Screen onRefresh={refresh} refreshing={refreshing}>
       <TypeArt type={listing.productType} height={340} radius={28} uri={photoAt(listing, 0, 'full')} />
       {listing.displayStyle === 'gallery' && (
-        <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
+        <View style={{ flexDirection: 'row', gap: 4, marginTop: 4 }}>
           {[0, 1, 2].map((index) => <View key={index} style={{ flex: 1 }}><TypeArt type={listing.productType} height={70} radius={14} uri={photoAt(listing, index + 1)} /></View>)}
         </View>
       )}
@@ -85,7 +85,7 @@ export default function ListingScreen() {
       </View>
 
       {auction ? (
-        <Pressable accessibilityRole="link" onPress={() => go(`/auctions/${auction.id}`)} style={{ marginTop: 18, padding: 16, borderRadius: 12, backgroundColor: theme.livePale, gap: 6 }}>
+        <Pressable accessibilityRole="link" onPress={() => go(`/auctions/${auction.id}`)} style={{ marginTop: 16, padding: 16, borderRadius: 12, backgroundColor: theme.livePale, gap: 4 }}>
           <Text style={{ color: theme.live, fontWeight: '800', fontSize: 13 }}>{auction.status === 'live' ? 'LIVE AUCTION' : 'AUCTION SOON'}</Text>
           <Text style={{ color: theme.ink, fontSize: 22, fontWeight: '800', fontFamily: rounded }}>{money(auction.currentBidMinor ?? auction.startingBidMinor, auction.currency)} <Text style={{ fontSize: 14, fontWeight: '500', color: theme.muted }}>{auction.currentBidMinor === null ? 'starting bid' : `after ${auction.bidCount} bids`}</Text></Text>
           <Text style={{ color: theme.muted, fontSize: 13 }}>{auction.status === 'live' ? 'Ends in ' : 'Starts in '}<Countdown endsAt={auction.status === 'live' ? auction.endsAt : auction.startsAt} style={{ fontSize: 13 }} /></Text>
@@ -93,14 +93,14 @@ export default function ListingScreen() {
         </Pressable>
       ) : features?.checkout
         ? <AddToCart listingId={listing.id} available={listing.quantity} />
-        : <Text style={[s.muted, { marginTop: 14 }]}>Ordering opens soon in {market.countryName}.</Text>}
+        : <Text style={[s.muted, { marginTop: 16 }]}>Ordering opens soon in {market.countryName}.</Text>}
       {features?.messaging && listing.sellerId && (
         <Pressable accessibilityRole="link" onPress={() => go(`/messages/new?listing=${listing.id}`)} style={s.message}>
           <Text style={s.messageText}>Message {listing.sellerName}</Text>
         </Pressable>
       )}
-      <View style={{ marginTop: 12 }}><SaveButton kind="listing" id={listing.id} name={listing.title} /></View>
-      {features?.checkout && <Text style={[s.muted, { marginTop: 10 }]}>You pay the seller directly when you collect or receive it.</Text>}
+      <View style={{ marginTop: 16 }}><SaveButton kind="listing" id={listing.id} name={listing.title} /></View>
+      {features?.checkout && <Text style={[s.muted, { marginTop: 8 }]}>You pay the seller directly when you collect or receive it.</Text>}
 
       <Text style={s.subheading} accessibilityRole="header">About this item</Text>
       <Text style={s.body}>{listing.description}</Text>
@@ -116,7 +116,7 @@ export default function ListingScreen() {
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={s.sellerName}>{listing.sellerName}</Text>
           {rating && (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
               <Stars rating={rating.average!} size={13} theme={theme} />
               <Text style={s.ratingText}>{rating.average!.toFixed(1)} <Text style={s.muted}>({rating.count})</Text></Text>
             </View>
@@ -136,21 +136,21 @@ export default function ListingScreen() {
 }
 
 const styles = (t: Theme) => StyleSheet.create({
-  category: { color: t.brand, fontSize: 14, fontWeight: '600', marginTop: 22 },
-  title: { color: t.ink, fontSize: 32, fontWeight: '800', letterSpacing: -1.1, lineHeight: 35, marginTop: 6 },
-  price: { color: t.ink, fontSize: 30, fontWeight: '700', fontFamily: rounded, marginTop: 12 },
+  category: { color: t.brand, fontSize: 14, fontWeight: '600', marginTop: 24 },
+  title: { color: t.ink, fontSize: 32, fontWeight: '800', letterSpacing: -1.1, lineHeight: 35, marginTop: 4 },
+  price: { color: t.ink, fontSize: 30, fontWeight: '700', fontFamily: rounded, marginTop: 16 },
   muted: { color: t.muted, fontSize: 13 },
-  facts: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 20, borderRadius: 12, borderWidth: 1, borderColor: t.line, backgroundColor: t.surface, overflow: 'hidden' },
-  fact: { width: '50%', padding: 14, gap: 3, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.line, marginTop: -StyleSheet.hairlineWidth },
+  facts: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 24, borderRadius: 12, borderWidth: 1, borderColor: t.line, backgroundColor: t.surface, overflow: 'hidden' },
+  fact: { width: '50%', padding: 16, gap: 4, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.line, marginTop: -StyleSheet.hairlineWidth },
   factValue: { color: t.ink, fontSize: 15, fontWeight: '600', textTransform: 'capitalize' },
-  actions: { flexDirection: 'row', gap: 10, marginTop: 20 },
+  actions: { flexDirection: 'row', gap: 8, marginTop: 24 },
   buy: { flex: 1, height: 52, borderRadius: 12, backgroundColor: t.brand, alignItems: 'center', justifyContent: 'center' },
   buyText: { color: '#fff', fontSize: 16, fontWeight: '700' },
-  message: { height: 50, marginTop: 10, borderRadius: 12, borderWidth: 1, borderColor: t.line, backgroundColor: t.surface, alignItems: 'center', justifyContent: 'center' },
+  message: { height: 50, marginTop: 8, borderRadius: 12, borderWidth: 1, borderColor: t.line, backgroundColor: t.surface, alignItems: 'center', justifyContent: 'center' },
   messageText: { color: t.ink, fontSize: 16, fontWeight: '600' },
-  subheading: { color: t.ink, fontSize: 19, fontWeight: '700', marginTop: 28 },
-  body: { color: t.muted, fontSize: 16, lineHeight: 24, marginTop: 6 },
-  seller: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 26, padding: 14, borderRadius: 12, borderWidth: 1, borderColor: t.line, backgroundColor: t.surface },
+  subheading: { color: t.ink, fontSize: 19, fontWeight: '700', marginTop: 32 },
+  body: { color: t.muted, fontSize: 16, lineHeight: 24, marginTop: 4 },
+  seller: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 24, padding: 16, borderRadius: 12, borderWidth: 1, borderColor: t.line, backgroundColor: t.surface },
   avatar: { width: 46, height: 46, borderTopLeftRadius: 16, borderTopRightRadius: 16, borderBottomRightRadius: 16, borderBottomLeftRadius: 23, backgroundColor: t.brand, alignItems: 'center', justifyContent: 'center' },
   avatarText: { color: '#fff', fontSize: 20, fontWeight: '800' },
   sellerName: { color: t.ink, fontSize: 16, fontWeight: '700' },

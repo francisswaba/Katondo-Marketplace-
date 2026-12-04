@@ -58,8 +58,8 @@ export default function SavedScreen() {
           {tab === 'items' && (
             <>
               {!saved.listings.length && <Empty title="Nothing saved yet" text="Tap Save on anything you like to keep it here." action={{ label: 'Browse Katondo', onPress: () => go('/browse') }} />}
-              {saved.listings.length > 0 && <P muted small style={{ marginBottom: 12 }}>We’ll email you if a saved item gets cheaper or comes back in stock. You can turn that off in settings.</P>}
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 26 }}>
+              {saved.listings.length > 0 && <P muted small style={{ marginBottom: 16 }}>We’ll email you if a saved item gets cheaper or comes back in stock. You can turn that off in settings.</P>}
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 24 }}>
                 {saved.listings.map(({ listing, available, priceWhenSavedMinor }) => (
                   <View key={listing.id} style={{ width: '48%', opacity: available ? 1 : 0.6 }}>
                     <ListingTile listing={{ ...listing, displayStyle: 'classic' }} locale="en-ZM" theme={theme} full />

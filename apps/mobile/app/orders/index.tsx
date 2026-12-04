@@ -37,7 +37,7 @@ export default function OrdersScreen() {
       {!orders && !error && <Loading />}
       {error ? <Notice tone="error">{error}</Notice> : null}
       {completed.length > 0 && (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
           <Stat value={money(spent, completed[0].currency)} label="spent on Katondo" />
           <Stat value={String(completed.length)} label={`completed order${completed.length === 1 ? '' : 's'}`} />
           <Stat value={String(sellers)} label={`seller${sellers === 1 ? '' : 's'} bought from`} />

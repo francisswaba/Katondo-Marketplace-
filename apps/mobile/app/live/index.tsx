@@ -24,9 +24,9 @@ export default function LiveScreen() {
     <Pressable key={stream.id} accessibilityRole="link" accessibilityLabel={`${stream.title}, ${stream.sellerName}${stream.status === 'live' ? ', live now' : ''}`} onPress={() => go(`/live/${stream.id}`)} style={{ width: '48%' }}>
       <View style={{ height: 120, borderRadius: 12, overflow: 'hidden', backgroundColor: '#0b1a13' }}>
         {stream.posterUrl && <Image source={{ uri: stream.posterUrl }} style={{ width: '100%', height: '100%' }} />}
-        {stream.status === 'live' && <Text style={{ position: 'absolute', left: 8, top: 8, backgroundColor: theme.live, color: '#fff', fontSize: 11, fontWeight: '800', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 12, overflow: 'hidden' }}>LIVE</Text>}
+        {stream.status === 'live' && <Text style={{ position: 'absolute', left: 8, top: 8, backgroundColor: theme.live, color: '#fff', fontSize: 11, fontWeight: '800', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12, overflow: 'hidden' }}>LIVE</Text>}
       </View>
-      <Text style={{ color: theme.ink, fontWeight: '700', marginTop: 6 }} numberOfLines={2}>{stream.title}</Text>
+      <Text style={{ color: theme.ink, fontWeight: '700', marginTop: 4 }} numberOfLines={2}>{stream.title}</Text>
       <Text style={{ color: theme.muted, fontSize: 12 }}>{stream.sellerName}{stream.status !== 'live' && stream.startedAt ? ` · ${shortDate(stream.startedAt)}` : ''}</Text>
     </Pressable>
   );
@@ -39,8 +39,8 @@ export default function LiveScreen() {
       {streams === undefined && <Loading />}
       {streams === null && <P muted>Live video couldn’t load. Pull down to try again.</P>}
       {streams && !live.length && <Empty title="Nobody is live right now" text="Follow shops you like and we’ll tell you when they go live." />}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 18, marginTop: 10 }}>{live.map(tile)}</View>
-      {recorded.length > 0 && <><H2>Watch again</H2><View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 18 }}>{recorded.map(tile)}</View></>}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 16, marginTop: 8 }}>{live.map(tile)}</View>
+      {recorded.length > 0 && <><H2>Watch again</H2><View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 16 }}>{recorded.map(tile)}</View></>}
     </Screen>
   );
 }

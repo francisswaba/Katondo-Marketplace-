@@ -14,7 +14,7 @@ export default function SaveButton({ kind, id, name }: { kind: 'listing' | 'shop
         <Text style={{ color: on ? theme.brand : theme.ink, fontSize: 18, lineHeight: 20 }}>{kind === 'listing' ? (on ? '♥' : '♡') : (on ? '✓' : '+')}</Text>
         <Text style={{ color: on ? theme.brand : theme.ink, fontSize: 15, fontWeight: '700' }}>{label}</Text>
       </Pressable>
-      {error ? <Text style={{ color: theme.danger, fontSize: 13, marginTop: 6 }}>{error}</Text> : null}
+      {error ? <Text style={{ color: theme.danger, fontSize: 13, marginTop: 4 }}>{error}</Text> : null}
     </View>
   );
 }

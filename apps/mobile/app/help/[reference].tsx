@@ -44,11 +44,11 @@ export default function CaseScreen() {
   return (
     <Screen>
       {justOpened && <Notice tone="success">{detail.isAppeal ? 'We’ll look at the decision again. A different person from the one who made it will handle this.' : 'Request sent. We’ll reply here, and you can add more details at any time.'}</Notice>}
-      <Text style={{ color: theme.muted, fontSize: 14, fontWeight: '700', marginTop: 12 }}>{detail.reference}</Text>
+      <Text style={{ color: theme.muted, fontSize: 14, fontWeight: '700', marginTop: 16 }}>{detail.reference}</Text>
       <H1>{detail.summary}</H1>
       <P muted>{category?.label}{detail.subjectLabel ? `: ${detail.subjectLabel}` : ''}</P>
-      {detail.appealOfReference && <P small style={{ marginTop: 6 }}>This is a second look at <Text style={{ color: theme.brand, fontWeight: '700' }} onPress={() => go(`/help/${detail.appealOfReference}`)}>{detail.appealOfReference}</Text>.</P>}
-      <Row style={{ marginTop: 14, flexWrap: 'wrap' }}>
+      {detail.appealOfReference && <P small style={{ marginTop: 4 }}>This is a second look at <Text style={{ color: theme.brand, fontWeight: '700' }} onPress={() => go(`/help/${detail.appealOfReference}`)}>{detail.appealOfReference}</Text>.</P>}
+      <Row style={{ marginTop: 16, flexWrap: 'wrap' }}>
         {steps.map((step, index) => <Pill key={step} text={index === 1 && detail.status === 'waiting_on_requester' ? supportStatusLabels.waiting_on_requester : supportStatusLabels[step]} tone={index < stepIndex ? 'good' : index === stepIndex ? 'warn' : 'neutral'} />)}
       </Row>
       {detail.status === 'waiting_on_requester' && <Notice>We need something from you to continue. See our latest message below.</Notice>}
@@ -58,27 +58,27 @@ export default function CaseScreen() {
             <Text style={{ color: theme.ink, fontWeight: '700', fontSize: 14 }}>{message.author === 'you' ? 'You' : message.author === 'katondo' ? (message.staffLabel ? `${message.staffLabel}, Katondo` : 'Katondo') : 'Update'}</Text>
             <P muted small>{dateTime(message.createdAt)}</P>
           </Row>
-          <P style={{ marginTop: 6 }}>{message.body}</P>
+          <P style={{ marginTop: 4 }}>{message.body}</P>
         </Card>
       ))}
       {detail.canReply && (
         <View>
           <Field label="Add a message" multiline maxLength={supportMessageMaxLength} value={reply} onChangeText={setReply} />
-          <Button label={sending ? 'Sending…' : 'Send'} busy={sending} disabled={!reply.trim()} onPress={() => void sendReply()} style={{ marginTop: 12 }} />
+          <Button label={sending ? 'Sending…' : 'Send'} busy={sending} disabled={!reply.trim()} onPress={() => void sendReply()} style={{ marginTop: 16 }} />
         </View>
       )}
       {error ? <Notice tone="error">{error}</Notice> : null}
-      {detail.status === 'resolved' && detail.appealReference && <P small style={{ marginTop: 14 }}>You asked for this decision to be looked at again in <Text style={{ color: theme.brand, fontWeight: '700' }} onPress={() => go(`/help/${detail.appealReference}`)}>{detail.appealReference}</Text>.</P>}
+      {detail.status === 'resolved' && detail.appealReference && <P small style={{ marginTop: 16 }}>You asked for this decision to be looked at again in <Text style={{ color: theme.brand, fontWeight: '700' }} onPress={() => go(`/help/${detail.appealReference}`)}>{detail.appealReference}</Text>.</P>}
       {detail.canAppeal && !appealOpen && (
         <Card>
           <P small>Disagree with this decision? You can ask for it to be looked at again by someone else, once, within {supportAppealWindowDays} days.</P>
-          <Button label="Ask for a second look" kind="quiet" onPress={() => setAppealOpen(true)} style={{ marginTop: 10 }} />
+          <Button label="Ask for a second look" kind="quiet" onPress={() => setAppealOpen(true)} style={{ marginTop: 8 }} />
         </Card>
       )}
       {appealOpen && (
         <View>
           <Field label="Why do you disagree?" multiline maxLength={supportMessageMaxLength} value={appeal} onChangeText={setAppeal} />
-          <Button label={sending ? 'Sending…' : 'Ask for a second look'} busy={sending} disabled={!appeal.trim()} onPress={() => void sendAppeal()} style={{ marginTop: 12 }} />
+          <Button label={sending ? 'Sending…' : 'Ask for a second look'} busy={sending} disabled={!appeal.trim()} onPress={() => void sendAppeal()} style={{ marginTop: 16 }} />
           <Button label="Cancel" kind="text" onPress={() => setAppealOpen(false)} style={{ alignSelf: 'center' }} />
         </View>
       )}

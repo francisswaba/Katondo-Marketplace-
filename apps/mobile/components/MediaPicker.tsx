@@ -62,17 +62,17 @@ export default function MediaPicker({ items, onChange, disabledReason }: { items
   }
 
   return (
-    <View style={{ marginTop: 22 }}>
+    <View style={{ marginTop: 24 }}>
       <Text accessibilityRole="header" style={{ color: theme.ink, fontSize: 17, fontWeight: '700' }}>Photos and video</Text>
       <P muted small style={{ marginTop: 4 }}>Up to {maxPhotos} photos and one short video (up to 60 MB). The first photo is the one buyers see first. We remove location details from photos; videos keep theirs.</P>
       {disabledReason ? <Notice>{disabledReason}</Notice> : (
         <>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 16 }}>
             {items.map((item, index) => (
               <View key={item.key} style={{ width: 100 }}>
                 <View style={{ width: 100, height: 100, borderRadius: 12, overflow: 'hidden', backgroundColor: theme.line, opacity: item.state === 'uploading' ? 0.5 : 1 }}>
                   {item.type === 'image' ? <Image source={{ uri: item.thumbnailUrl ?? item.localUri }} style={{ width: 100, height: 100 }} accessibilityLabel={`Photo ${index + 1}`} /> : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: theme.ink, fontSize: 28 }}>▶</Text></View>}
-                  {index === 0 && item.type === 'image' && item.state === 'ready' && <Text style={{ position: 'absolute', left: 6, top: 6, backgroundColor: theme.ink, color: theme.paper, fontSize: 11, fontWeight: '700', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, overflow: 'hidden' }}>Cover</Text>}
+                  {index === 0 && item.type === 'image' && item.state === 'ready' && <Text style={{ position: 'absolute', left: 6, top: 6, backgroundColor: theme.ink, color: theme.paper, fontSize: 11, fontWeight: '700', paddingHorizontal: 4, paddingVertical: 2, borderRadius: 6, overflow: 'hidden' }}>Cover</Text>}
                 </View>
                 {item.state === 'uploading' && <P muted small>Uploading…</P>}
                 {item.state === 'error' && <Text style={{ color: theme.danger, fontSize: 12 }}>{item.error}</Text>}
@@ -83,7 +83,7 @@ export default function MediaPicker({ items, onChange, disabledReason }: { items
               </View>
             ))}
           </View>
-          <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 16 }}>
             <Button label="Choose photos" kind="quiet" onPress={() => void add('library')} style={{ flex: 1 }} />
             <Button label="Take a photo" kind="quiet" onPress={() => void add('camera')} style={{ flex: 1 }} />
           </View>

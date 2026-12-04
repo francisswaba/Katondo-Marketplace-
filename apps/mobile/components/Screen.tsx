@@ -31,7 +31,7 @@ export default function Screen({ children, refreshing, onRefresh, tab, scroll = 
       {scroll ? (
         <ScrollView
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ padding: 18, paddingBottom: (tab ? 24 : insets.bottom) + 48 }}
+          contentContainerStyle={{ padding: 16, paddingBottom: (tab ? 24 : insets.bottom) + 48 }}
           refreshControl={onRefresh ? <RefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} tintColor={theme.brand} /> : undefined}
         >
           {children}
@@ -42,7 +42,7 @@ export default function Screen({ children, refreshing, onRefresh, tab, scroll = 
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, paddingBottom: 10, borderBottomWidth: StyleSheet.hairlineWidth },
+  bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 8, borderBottomWidth: StyleSheet.hairlineWidth },
   back: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  brand: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 8 },
 });

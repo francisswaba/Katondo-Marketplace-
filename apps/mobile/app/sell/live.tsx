@@ -77,7 +77,7 @@ export default function GoLiveScreen() {
             <Button label="Open the viewer page" kind="text" onPress={() => go(`/live/${session.id}`)} style={{ alignSelf: 'flex-start' }} />
           </Card>
           <H2>Stream from this phone</H2>
-          <P muted small style={{ marginBottom: 10 }}>Point the camera at your items, then press Start. Stay on Wi-Fi or strong data.</P>
+          <P muted small style={{ marginBottom: 8 }}>Point the camera at your items, then press Start. Stay on Wi-Fi or strong data.</P>
           {phoneUrl ? <LiveBroadcaster url={`${session.secureServer}/${session.streamKey}`} /> : null}
           <H2>Or from a computer (OBS)</H2>
           <P small>Server: {session.secureServer}</P>
@@ -86,9 +86,9 @@ export default function GoLiveScreen() {
             <Button label={showKey ? 'Hide key' : 'Show key'} kind="text" onPress={() => setShowKey(!showKey)} />
             <Button label="Copy key" kind="text" onPress={() => void copy(session.streamKey ?? '', 'Stream key')} />
           </Row>
-          <P muted small style={{ marginTop: 6 }}>Keep the key private: anyone with it can stream as your shop. It stops working when you end this session.</P>
+          <P muted small style={{ marginTop: 4 }}>Keep the key private: anyone with it can stream as your shop. It stops working when you end this session.</P>
           {message && <Notice tone={message.tone}>{message.text}</Notice>}
-          <Button label="End live video" kind="danger" onPress={end} style={{ marginTop: 18 }} />
+          <Button label="End live video" kind="danger" onPress={end} style={{ marginTop: 16 }} />
         </View>
       )}
     </Screen>

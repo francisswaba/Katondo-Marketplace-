@@ -74,7 +74,7 @@ export default function ReviewModerationPanel({ token, canModerate }: { token: s
         <div><p className="eyebrow">Trust and safety</p><h2>Reviews</h2></div>
         <span>{enabled ? 'Open to buyers and sellers' : 'Switched off until checkout opens'}</span>
       </div>
-      <div className="review-actions" style={{ marginTop: 0, marginBottom: 18, gridTemplateColumns: 'auto' }}>
+      <div className="review-actions" style={{ marginTop: 0, marginBottom: 16, gridTemplateColumns: 'auto' }}>
         <div>
           <button type="button" aria-pressed={status === 'active'} onClick={() => setStatus('active')}>Visible</button>
           <button type="button" aria-pressed={status === 'hidden'} onClick={() => setStatus('hidden')}>Hidden</button>

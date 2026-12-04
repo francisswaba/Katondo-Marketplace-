@@ -46,7 +46,7 @@ export default function NotificationsScreen() {
         <Notice tone="success">
           <P style={{ fontWeight: '700' }}>Get these as they happen</P>
           <P small style={{ marginTop: 4 }}>New orders, messages, outbid alerts and payments, even when Katondo is closed.</P>
-          <Button label="Turn on notifications" onPress={() => void turnOn()} style={{ marginTop: 10, alignSelf: 'flex-start' }} />
+          <Button label="Turn on notifications" onPress={() => void turnOn()} style={{ marginTop: 8, alignSelf: 'flex-start' }} />
         </Notice>
       )}
       {push === 'denied' && <P muted small style={{ marginTop: 8 }}>Notifications are off for Katondo. You can allow them in your phone’s settings.</P>}
@@ -56,7 +56,7 @@ export default function NotificationsScreen() {
       {notes?.map((note) => (
         <Card key={note.id} onPress={note.url ? () => go(appPath(note.url)) : undefined} style={note.read ? undefined : { borderColor: theme.brand, borderLeftWidth: 4 }}>
           <Text style={{ color: theme.ink, fontSize: 15, fontWeight: '700' }}>{note.title}</Text>
-          {note.body ? <P muted small style={{ marginTop: 3 }}>{note.body}</P> : null}
+          {note.body ? <P muted small style={{ marginTop: 4 }}>{note.body}</P> : null}
           <View style={{ marginTop: 4 }}><P muted small>{dateTime(note.createdAt)}</P></View>
         </Card>
       ))}

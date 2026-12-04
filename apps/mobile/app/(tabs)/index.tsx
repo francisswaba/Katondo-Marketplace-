@@ -64,7 +64,7 @@ export default function MarketplaceHome() {
 
         <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}><Text style={s.sectionTitle}>Newest listings</Text><Text style={s.link} onPress={() => go('/browse')}>See all</Text></View>
         {loading && (
-          <View accessibilityRole="progressbar" accessibilityLabel="Loading listings" style={{ alignItems: 'center', marginVertical: 28 }}>
+          <View accessibilityRole="progressbar" accessibilityLabel="Loading listings" style={{ alignItems: 'center', marginVertical: 32 }}>
             <BrandMark size={56} colour={theme.brand} live />
           </View>
         )}
@@ -76,7 +76,7 @@ export default function MarketplaceHome() {
         </View>
 
         {quick.length > 0 && (
-          <View style={[s.panel, { marginTop: 18 }]}>
+          <View style={[s.panel, { marginTop: 16 }]}>
             <Text style={[s.sectionTitle, { marginTop: 0, fontSize: 19 }]}>Everyday buys</Text>
             {quick.map((listing) => (
               <Pressable key={listing.id} accessibilityRole="link" onPress={() => router.push(`/listing/${listing.id}`)} style={s.quickRow}>
@@ -100,39 +100,39 @@ export default function MarketplaceHome() {
 }
 
 const styles = (t: Theme) => StyleSheet.create({
-  content: { padding: 18, paddingTop: 60, paddingBottom: 48 },
+  content: { padding: 16, paddingTop: 64, paddingBottom: 48 },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   brand: { color: t.ink, fontSize: 21, fontWeight: '800', letterSpacing: -0.9 },
-  heading: { color: t.ink, fontSize: 40, fontWeight: '800', letterSpacing: -1.6, lineHeight: 42, marginTop: 28 },
-  search: { marginTop: 20, borderRadius: 12, backgroundColor: t.surface, borderWidth: 1, borderColor: t.line, paddingHorizontal: 18 },
+  heading: { color: t.ink, fontSize: 40, fontWeight: '800', letterSpacing: -1.6, lineHeight: 42, marginTop: 32 },
+  search: { marginTop: 24, borderRadius: 12, backgroundColor: t.surface, borderWidth: 1, borderColor: t.line, paddingHorizontal: 16 },
   searchInput: { height: 52, fontSize: 16, color: t.ink },
-  typeChip: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, paddingLeft: 6, paddingRight: 14, borderRadius: 12, backgroundColor: t.surface, borderWidth: 1, borderColor: t.line },
+  typeChip: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4, paddingLeft: 4, paddingRight: 16, borderRadius: 12, backgroundColor: t.surface, borderWidth: 1, borderColor: t.line },
   typeChipText: { color: t.ink, fontSize: 14, fontWeight: '500' },
-  live: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 12, backgroundColor: t.livePale },
+  live: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 16, borderRadius: 12, backgroundColor: t.livePale },
   liveDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: t.live },
   liveText: { color: t.ink, fontSize: 14, fontWeight: '600' },
-  sectionTitle: { color: t.ink, fontSize: 24, fontWeight: '700', letterSpacing: -0.6, marginTop: 28, marginBottom: 14 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 22 },
+  sectionTitle: { color: t.ink, fontSize: 24, fontWeight: '700', letterSpacing: -0.6, marginTop: 32, marginBottom: 16 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 24 },
   wide: { width: '100%' },
   half: { width: '48%' },
-  panel: { padding: 12, borderRadius: 12, backgroundColor: t.surface, borderWidth: 1, borderColor: t.line },
+  panel: { padding: 16, borderRadius: 12, backgroundColor: t.surface, borderWidth: 1, borderColor: t.line },
   spotlight: { padding: 8, borderRadius: 12, backgroundColor: t.feature },
   kicker: { color: '#8fd3b4', fontSize: 13, fontWeight: '600' },
   spotlightTitle: { color: '#eef6f2', fontSize: 23, fontWeight: '700', letterSpacing: -0.5 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  darkChip: { color: '#eef6f2', fontSize: 13, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.1)', overflow: 'hidden' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
+  darkChip: { color: '#eef6f2', fontSize: 13, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.1)', overflow: 'hidden' },
   title: { color: t.ink, fontSize: 15, fontWeight: '600', lineHeight: 19 },
-  price: { color: t.ink, fontSize: 16, fontWeight: '700', fontFamily: rounded, marginTop: 3 },
+  price: { color: t.ink, fontSize: 16, fontWeight: '700', fontFamily: rounded, marginTop: 4 },
   muted: { color: t.muted, fontSize: 13 },
-  specRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 8, paddingVertical: 5, borderBottomWidth: 1, borderBottomColor: t.line },
+  specRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 8, paddingVertical: 4, borderBottomWidth: 1, borderBottomColor: t.line },
   specValue: { color: t.ink, fontSize: 13, fontWeight: '600', flexShrink: 1, textAlign: 'right' },
-  videoOverlay: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: 12, borderBottomLeftRadius: 20, borderBottomRightRadius: 20, backgroundColor: 'rgba(0,0,0,0.45)' },
-  quickRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderTopWidth: 1, borderTopColor: t.line },
+  videoOverlay: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: 16, borderBottomLeftRadius: 20, borderBottomRightRadius: 20, backgroundColor: 'rgba(0,0,0,0.45)' },
+  quickRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, borderTopWidth: 1, borderTopColor: t.line },
   sellBand: { marginTop: 32, padding: 24, borderRadius: 28, backgroundColor: t.feature },
   sellTitle: { color: '#eef6f2', fontSize: 30, fontWeight: '800', letterSpacing: -1.2, lineHeight: 32 },
-  sellText: { color: '#a9c5b7', fontSize: 15, marginTop: 10 },
-  sellButton: { alignSelf: 'flex-start', marginTop: 18, paddingHorizontal: 18, paddingVertical: 12, borderRadius: 12, backgroundColor: '#ffffff', color: '#062a1e', fontWeight: '700', overflow: 'hidden' },
-  footerLinks: { flexDirection: 'row', gap: 20, marginTop: 28 },
+  sellText: { color: '#a9c5b7', fontSize: 15, marginTop: 8 },
+  sellButton: { alignSelf: 'flex-start', marginTop: 16, paddingHorizontal: 16, paddingVertical: 16, borderRadius: 12, backgroundColor: '#ffffff', color: '#062a1e', fontWeight: '700', overflow: 'hidden' },
+  footerLinks: { flexDirection: 'row', gap: 24, marginTop: 32 },
   link: { color: t.brand, fontSize: 14, fontWeight: '600' },
 });

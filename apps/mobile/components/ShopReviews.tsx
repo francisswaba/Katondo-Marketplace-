@@ -19,9 +19,9 @@ export default function ShopReviews({ data, shopName, locale, theme }: { data: S
             <View>
               <Text style={s.average}>{summary.average.toFixed(1)}</Text>
               <Stars rating={summary.average} size={16} theme={theme} />
-              <Text style={[s.muted, { marginTop: 6 }]}>{summary.count} {summary.count === 1 ? 'review' : 'reviews'}</Text>
+              <Text style={[s.muted, { marginTop: 4 }]}>{summary.count} {summary.count === 1 ? 'review' : 'reviews'}</Text>
             </View>
-            <View style={{ flex: 1, gap: 5 }}>
+            <View style={{ flex: 1, gap: 4 }}>
               {[5, 4, 3, 2, 1].map((star) => {
                 const count = summary.distribution[star - 1];
                 return (
@@ -40,7 +40,7 @@ export default function ShopReviews({ data, shopName, locale, theme }: { data: S
                 <Stars rating={review.rating} theme={theme} />
                 <Text style={s.muted}>{new Date(review.createdAt).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' })}</Text>
               </View>
-              <Text style={[s.muted, { marginTop: 6 }]}>Bought {review.listingTitle}</Text>
+              <Text style={[s.muted, { marginTop: 4 }]}>Bought {review.listingTitle}</Text>
               {review.comment ? <Text style={s.text}>{review.comment}</Text> : null}
               {review.reply ? (
                 <View style={s.reply}>
@@ -60,14 +60,14 @@ const styles = (t: Theme) => StyleSheet.create({
   section: { marginTop: 32, paddingTop: 24, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.line },
   heading: { color: t.ink, fontSize: 24, fontWeight: '700', letterSpacing: -0.6, marginBottom: 16 },
   muted: { color: t.muted, fontSize: 13 },
-  summary: { flexDirection: 'row', gap: 22, alignItems: 'center', padding: 18, borderRadius: 12, backgroundColor: t.surface, borderWidth: 1, borderColor: t.line, marginBottom: 8 },
+  summary: { flexDirection: 'row', gap: 24, alignItems: 'center', padding: 16, borderRadius: 12, backgroundColor: t.surface, borderWidth: 1, borderColor: t.line, marginBottom: 8 },
   average: { color: t.ink, fontSize: 48, fontWeight: '800', fontFamily: rounded, letterSpacing: -1, lineHeight: 52 },
   barRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   bar: { flex: 1, height: 7, borderRadius: 4, backgroundColor: t.line, overflow: 'hidden' },
   barFill: { height: '100%', borderRadius: 4, backgroundColor: t.brand },
-  review: { paddingVertical: 18, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.line },
-  meta: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  text: { color: t.ink, fontSize: 15, lineHeight: 22, marginTop: 6 },
-  reply: { marginTop: 12, padding: 14, borderRadius: 12, backgroundColor: t.surface, borderWidth: 1, borderColor: t.line },
+  review: { paddingVertical: 16, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.line },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  text: { color: t.ink, fontSize: 15, lineHeight: 22, marginTop: 4 },
+  reply: { marginTop: 16, padding: 16, borderRadius: 12, backgroundColor: t.surface, borderWidth: 1, borderColor: t.line },
   replyTitle: { color: t.ink, fontSize: 13, fontWeight: '700' },
 });

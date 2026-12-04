@@ -61,13 +61,13 @@ export default function CartScreen() {
                     </View>
                     <Text style={{ color: theme.ink, fontSize: 15, fontWeight: '800' }}>{money(item.priceMinor * item.quantity, item.currency)}</Text>
                   </Row>
-                  <Row style={{ marginTop: 10, justifyContent: 'space-between' }}>
+                  <Row style={{ marginTop: 8, justifyContent: 'space-between' }}>
                     <Row>
                       <Stepper sign="−" label={`One fewer ${item.title}`} disabled={busy === item.listingId || item.quantity <= 1} onPress={() => void setQuantity(item.listingId, item.quantity - 1)} />
                       <Text style={{ color: theme.ink, fontSize: 16, fontWeight: '700', minWidth: 22, textAlign: 'center' }}>{item.quantity}</Text>
                       <Stepper sign="+" label={`One more ${item.title}`} disabled={busy === item.listingId || item.quantity >= Math.min(item.available, 99)} onPress={() => void setQuantity(item.listingId, item.quantity + 1)} />
                     </Row>
-                    <Row style={{ gap: 14 }}>
+                    <Row style={{ gap: 16 }}>
                       <Button label="Save for later" kind="text" disabled={busy === item.listingId} onPress={() => void saveForLater(item.listingId)} />
                       <Button label="Remove" kind="dangerText" disabled={busy === item.listingId} onPress={() => void setQuantity(item.listingId, 0)} />
                     </Row>
@@ -78,9 +78,9 @@ export default function CartScreen() {
           ))}
           <Card style={{ marginTop: 24 }}>
             <Row style={{ justifyContent: 'space-between' }}><P>Items</P><Text style={{ color: theme.ink, fontSize: 17, fontWeight: '800' }}>{money(total, cart.currency)}</Text></Row>
-            <P muted small style={{ marginTop: 6 }}>Delivery is chosen at checkout. You pay each seller directly when you collect or receive your items.</P>
+            <P muted small style={{ marginTop: 4 }}>Delivery is chosen at checkout. You pay each seller directly when you collect or receive your items.</P>
             {blocked && <Notice tone="error">Remove or change the items marked above to continue.</Notice>}
-            <Button label="Go to checkout" disabled={blocked} onPress={() => go('/checkout')} style={{ marginTop: 14 }} />
+            <Button label="Go to checkout" disabled={blocked} onPress={() => go('/checkout')} style={{ marginTop: 16 }} />
           </Card>
         </>
       )}

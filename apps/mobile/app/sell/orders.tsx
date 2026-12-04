@@ -67,7 +67,7 @@ export default function SalesScreen() {
     <Screen refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }}>
       <Row style={{ justifyContent: 'space-between' }}><H1>Sales</H1><Button label="Your listings" kind="text" onPress={() => go('/sell/listings')} /></Row>
       {summary && summary.completed + summary.open > 0 && (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 6 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
           <Stat value={money(summary.monthMinor, summary.currency)} label={`sold this month (${summary.monthCompleted})`} />
           <Stat value={money(summary.completedMinor, summary.currency)} label={`sold in total (${summary.completed})`} />
           <Stat value={String(summary.open)} label="in progress" />
@@ -85,7 +85,7 @@ export default function SalesScreen() {
       )}
       {payments && <PayoutSettings api={api} />}
       {delivery && (
-        <Card style={{ marginTop: 28 }}>
+        <Card style={{ marginTop: 32 }}>
           <H2 style={{ marginTop: 0 }}>Delivery</H2>
           <P muted small>Buyers can always collect from you. If you also deliver, say where and what you charge; the fee is added to their order.</P>
           <Toggle label="I deliver" value={delivery.offers} onChange={(offers) => setDelivery({ ...delivery, offers })} />
@@ -99,7 +99,7 @@ export default function SalesScreen() {
               </Row>
             </>
           )}
-          <Button label="Save delivery settings" kind="quiet" onPress={() => void saveDelivery()} style={{ marginTop: 14 }} />
+          <Button label="Save delivery settings" kind="quiet" onPress={() => void saveDelivery()} style={{ marginTop: 16 }} />
         </Card>
       )}
     </Screen>

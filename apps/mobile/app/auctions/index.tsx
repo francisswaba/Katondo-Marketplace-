@@ -28,12 +28,12 @@ export default function AuctionsScreen() {
       {data === undefined && <Loading />}
       {data === null && <P muted>Auctions couldn’t load. Pull down to try again.</P>}
       {data && !data.auctions.length && <Empty title={view === 'live' ? 'No auctions running' : view === 'upcoming' ? 'Nothing scheduled' : 'None this week'} text="Follow shops you like and we’ll tell you when they start one." />}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 22 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 24 }}>
         {data?.auctions.map((auction) => (
           <Pressable key={auction.id} accessibilityRole="link" accessibilityLabel={`${auction.listing.title}, ${money(auction.currentBidMinor ?? auction.startingBidMinor, auction.currency)}`} onPress={() => go(`/auctions/${auction.id}`)} style={{ width: '48%' }}>
             <View>
               <TypeArt type={auction.listing.productType} height={150} radius={18} uri={photoAt(auction.listing, 0)} />
-              {auction.status === 'live' && <Text style={{ position: 'absolute', left: 8, top: 8, backgroundColor: theme.live, color: '#fff', fontSize: 11, fontWeight: '800', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 12, overflow: 'hidden' }}>LIVE</Text>}
+              {auction.status === 'live' && <Text style={{ position: 'absolute', left: 8, top: 8, backgroundColor: theme.live, color: '#fff', fontSize: 11, fontWeight: '800', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12, overflow: 'hidden' }}>LIVE</Text>}
             </View>
             <Text style={{ color: theme.ink, fontSize: 15, fontWeight: '600', marginTop: 8 }} numberOfLines={2}>{auction.listing.title}</Text>
             <Text style={{ color: theme.ink, fontSize: 17, fontWeight: '800', fontFamily: rounded, marginTop: 2 }}>{money(auction.currentBidMinor ?? auction.startingBidMinor, auction.currency)}</Text>

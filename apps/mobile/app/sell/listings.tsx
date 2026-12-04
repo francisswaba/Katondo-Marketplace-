@@ -74,9 +74,9 @@ export default function SellerListingsScreen() {
       <P muted small>Hide an item when you can’t sell it for a while, and show it again later. Set stock to 0 when it’s gone; it’s hidden from browsing until you add more, and people who saved it are told when it’s back.</P>
       {auctions.length > 0 && (
         <Card style={{ backgroundColor: theme.livePale, borderColor: theme.livePale }}>
-          <Text style={{ color: theme.ink, fontWeight: '800', fontSize: 15, marginBottom: 6 }}>Your auctions</Text>
+          <Text style={{ color: theme.ink, fontWeight: '800', fontSize: 15, marginBottom: 4 }}>Your auctions</Text>
           {auctions.map((auction) => (
-            <Row key={auction.id} style={{ justifyContent: 'space-between', paddingVertical: 6 }}>
+            <Row key={auction.id} style={{ justifyContent: 'space-between', paddingVertical: 4 }}>
               <Text style={{ color: theme.ink, flex: 1, fontWeight: '600' }} onPress={() => go(`/auctions/${auction.id}`)} numberOfLines={1}>{auction.listing.title}</Text>
               <Text style={{ color: theme.muted, fontSize: 13 }}>{money(auction.currentBidMinor ?? auction.startingBidMinor, auction.currency)} · </Text>
               <Countdown endsAt={auction.status === 'live' ? auction.endsAt : auction.startsAt} style={{ fontSize: 13 }} />
@@ -106,7 +106,7 @@ export default function SellerListingsScreen() {
               <Field label="Stock" keyboardType="number-pad" value={edit.quantity} onChangeText={(quantity) => setEdits({ ...edits, [item.id]: { ...edit, quantity: quantity.replace(/\D/g, '') } })} style={{ width: 90 }} />
               <Button label="Save" kind="quiet" disabled={busy === item.id || !changed} onPress={() => saveStock(item)} />
             </Row>
-            <Row style={{ marginTop: 6, gap: 16 }}>
+            <Row style={{ marginTop: 4, gap: 16 }}>
               {item.status === 'published' && <Button label="Hide" kind="text" disabled={busy === item.id} onPress={() => void update(item, { status: 'paused' }, `“${item.title}” is hidden. Buyers can’t see or order it.`)} />}
               {(item.status === 'paused' || item.status === 'draft') && <Button label={item.status === 'draft' ? 'Publish' : 'Show'} kind="text" disabled={busy === item.id || !verified} onPress={() => void update(item, { status: 'published' }, `“${item.title}” is showing again.`)} />}
               {features?.auctions && verified && item.status === 'published' && item.quantity > 0 && !auctions.some((auction) => auction.listing.id === item.id) && <Button label="Auction" kind="text" onPress={() => go(`/sell/auction?listing=${item.id}`)} />}
@@ -115,7 +115,7 @@ export default function SellerListingsScreen() {
           </Card>
         );
       })}
-      {!verified && <P muted small style={{ marginTop: 14 }}>Your seller account is still being checked. You can prepare drafts; showing them to buyers opens once you’re approved.</P>}
+      {!verified && <P muted small style={{ marginTop: 16 }}>Your seller account is still being checked. You can prepare drafts; showing them to buyers opens once you’re approved.</P>}
     </Screen>
   );
 }

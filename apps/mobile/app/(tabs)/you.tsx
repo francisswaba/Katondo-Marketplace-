@@ -38,7 +38,7 @@ export default function YouScreen() {
         <View>
           <H1>Welcome to Katondo</H1>
           <P muted>Sign in or create an account to buy, sell, save items and message sellers. It’s free.</P>
-          <Button label="Sign in or create an account" disabled={!signInAvailable} onPress={() => void signIn()} style={{ marginTop: 18 }} />
+          <Button label="Sign in or create an account" disabled={!signInAvailable} onPress={() => void signIn()} style={{ marginTop: 16 }} />
           {!signInAvailable && <Notice>Sign-in isn’t switched on in this version of the app yet.</Notice>}
           {error ? <Notice tone="error">{error}</Notice> : null}
         </View>
@@ -72,7 +72,7 @@ export default function YouScreen() {
       <LinkRow label="Terms of use" onPress={() => openWeb('/terms')} />
       {isStaff && <LinkRow label="Katondo staff workspace" detail="Opens the secure website" onPress={() => openWeb('/admin')} />}
 
-      {signedIn && <Button label="Sign out" kind="quiet" onPress={() => void signOut()} style={{ marginTop: 28 }} />}
+      {signedIn && <Button label="Sign out" kind="quiet" onPress={() => void signOut()} style={{ marginTop: 32 }} />}
       <Text style={{ color: theme.muted, fontSize: 12, textAlign: 'center', marginTop: 24 }}>Katondo.zm Marketplace · Lusaka, Zambia</Text>
     </Screen>
   );

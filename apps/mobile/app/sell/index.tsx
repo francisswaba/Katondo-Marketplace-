@@ -91,28 +91,28 @@ export default function SellScreen() {
       <P muted>Create a shop for the things you make, find or have loved. Every seller is checked before their listings can go live.</P>
       {config === undefined && <Loading />}
       {config !== undefined && !canApply && <Notice>Seller applications aren’t open yet. Check back soon.</Notice>}
-      {canApply && ready && !signedIn && <><Notice>Sign in to start or check your application.</Notice><Button label="Sign in to apply" onPress={() => void signIn()} style={{ marginTop: 12 }} /></>}
+      {canApply && ready && !signedIn && <><Notice>Sign in to start or check your application.</Notice><Button label="Sign in to apply" onPress={() => void signIn()} style={{ marginTop: 16 }} /></>}
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
 
       {signedIn && application && (
-        <Card style={{ marginTop: 18 }}>
+        <Card style={{ marginTop: 16 }}>
           <P muted small>Your application</P>
           <Text style={{ color: theme.ink, fontSize: 20, fontWeight: '800', marginTop: 4 }}>{application.display_name || application.displayName || 'Your shop'}</Text>
-          <P style={{ marginTop: 6 }}>Your application is <Text style={{ fontWeight: '800' }}>{statusWords[status] ?? status}</Text>.</P>
+          <P style={{ marginTop: 4 }}>Your application is <Text style={{ fontWeight: '800' }}>{statusWords[status] ?? status}</Text>.</P>
           {!application.contact_confirmed && status === 'pending' && (
             <>
               <H2>Confirm your email</H2>
               <P muted small>{minutesLeft > 0 ? `We emailed a 6-digit code to the email on your account. It works for ${minutesLeft} more ${minutesLeft === 1 ? 'minute' : 'minutes'}.` : 'Your last code has expired. Ask for a new one.'}</P>
               <Field label="6-digit code" keyboardType="number-pad" autoComplete="one-time-code" maxLength={6} value={code} onChangeText={(value) => setCode(value.replace(/\D/g, ''))} />
-              <Button label={codeBusy ? 'Checking…' : 'Confirm'} busy={codeBusy} disabled={code.length !== 6} onPress={() => void confirmCode()} style={{ marginTop: 10 }} />
-              <Button label={resendIn > 0 ? `Send a new code in ${resendIn}s` : 'Send a new code'} kind="text" disabled={codeBusy || resendIn > 0} onPress={() => void sendNewCode()} style={{ alignSelf: 'flex-start', marginTop: 6 }} />
+              <Button label={codeBusy ? 'Checking…' : 'Confirm'} busy={codeBusy} disabled={code.length !== 6} onPress={() => void confirmCode()} style={{ marginTop: 8 }} />
+              <Button label={resendIn > 0 ? `Send a new code in ${resendIn}s` : 'Send a new code'} kind="text" disabled={codeBusy || resendIn > 0} onPress={() => void sendNewCode()} style={{ alignSelf: 'flex-start', marginTop: 4 }} />
               {codeMessage && <Notice tone={codeMessage.tone}>{codeMessage.text}</Notice>}
             </>
           )}
           {codeMessage && application.contact_confirmed && <Notice tone={codeMessage.tone}>{codeMessage.text}</Notice>}
-          {status === 'verified' && <Button label="List something" onPress={() => go('/sell/studio')} style={{ marginTop: 12 }} />}
-          {(status === 'pending' || status === 'in_review') && <Button label="Prepare a listing" kind="quiet" onPress={() => go('/sell/studio')} style={{ marginTop: 12 }} />}
-          {status === 'rejected' && <Button label="Ask for a second look" kind="quiet" onPress={() => go('/help/new?category=seller_decision')} style={{ marginTop: 12 }} />}
+          {status === 'verified' && <Button label="List something" onPress={() => go('/sell/studio')} style={{ marginTop: 16 }} />}
+          {(status === 'pending' || status === 'in_review') && <Button label="Prepare a listing" kind="quiet" onPress={() => go('/sell/studio')} style={{ marginTop: 16 }} />}
+          {status === 'rejected' && <Button label="Ask for a second look" kind="quiet" onPress={() => go('/help/new?category=seller_decision')} style={{ marginTop: 16 }} />}
         </Card>
       )}
 
@@ -131,7 +131,7 @@ export default function SellScreen() {
           <Check checked={adult} onChange={setAdult}>{`I’m 18 or over${sellerType === 'business' ? ' and allowed to act for this business' : ''}.`}</Check>
           <Check checked={terms} onChange={setTerms}><Text style={{ color: theme.ink, fontSize: 15 }}>I accept the <Text style={{ color: theme.brand, fontWeight: '600' }} onPress={() => openWeb(config!.sellerTerms!.url)}>Seller Terms ({config!.sellerTerms!.version})</Text>.</Text></Check>
           <Check checked={privacy} onChange={setPrivacy}><Text style={{ color: theme.ink, fontSize: 15 }}>I have read the <Text style={{ color: theme.brand, fontWeight: '600' }} onPress={() => openWeb(config!.privacyNotice!.url)}>Privacy Notice ({config!.privacyNotice!.version})</Text>.</Text></Check>
-          <Button label={submitting ? 'Sending…' : 'Send application'} busy={submitting} disabled={!filled} onPress={() => void submit()} style={{ marginTop: 14 }} />
+          <Button label={submitting ? 'Sending…' : 'Send application'} busy={submitting} disabled={!filled} onPress={() => void submit()} style={{ marginTop: 16 }} />
         </>
       )}
 

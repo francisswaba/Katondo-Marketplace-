@@ -39,13 +39,13 @@ export default function DistrictPicker({ value, onChange }: { value: string; onC
 
   if (!open) {
     return (
-      <View style={{ marginTop: 12 }}>
-        <Text style={{ color: theme.muted, fontSize: 13, marginBottom: 6 }}>District</Text>
+      <View style={{ marginTop: 16 }}>
+        <Text style={{ color: theme.muted, fontSize: 13, marginBottom: 4 }}>District</Text>
         <Pressable
           onPress={() => setOpen(true)}
           accessibilityRole="button"
           accessibilityLabel={chosen ? `District: ${chosen.district}. Change it.` : 'Choose your district'}
-          style={{ borderWidth: 1, borderColor: theme.line, borderRadius: 12, padding: 14 }}
+          style={{ borderWidth: 1, borderColor: theme.line, borderRadius: 12, padding: 16 }}
         >
           <Text style={{ color: chosen ? theme.ink : theme.muted, fontSize: 16 }}>
             {chosen ? `${chosen.district}, ${chosen.province}` : 'Choose your district'}
@@ -56,7 +56,7 @@ export default function DistrictPicker({ value, onChange }: { value: string; onC
   }
 
   return (
-    <View style={{ marginTop: 12, borderWidth: 1, borderColor: theme.line, borderRadius: 12, padding: 12 }}>
+    <View style={{ marginTop: 16, borderWidth: 1, borderColor: theme.line, borderRadius: 12, padding: 16 }}>
       <Field label="District" value={filter} onChangeText={setFilter} placeholder="Start typing, for example Kitwe" autoFocus />
       <ScrollView style={{ maxHeight: 260, marginTop: 8 }} keyboardShouldPersistTaps="handled">
         {matches.map((place) => (
@@ -64,7 +64,7 @@ export default function DistrictPicker({ value, onChange }: { value: string; onC
             key={place.id}
             accessibilityRole="button"
             onPress={() => { onChange(place.id); setOpen(false); setFilter(''); }}
-            style={{ paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: theme.line }}
+            style={{ paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: theme.line }}
           >
             <Text style={{ color: theme.ink, fontSize: 16 }}>{place.district}</Text>
             <Text style={{ color: theme.muted, fontSize: 13 }}>{place.province}</Text>
