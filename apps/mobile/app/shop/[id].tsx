@@ -135,8 +135,8 @@ const styles = (t: Theme) => StyleSheet.create({
   muted: { color: t.muted, fontSize: 14 },
   ratingRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 },
   ratingText: { color: t.ink, fontSize: 14, fontWeight: '700', fontFamily: rounded },
-  verified: { alignSelf: 'flex-start', marginTop: 14, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, overflow: 'hidden', backgroundColor: t.brandPale, color: t.brand, fontSize: 13, fontWeight: '600' },
+  verified: { alignSelf: 'flex-start', marginTop: 14, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, overflow: 'hidden', backgroundColor: t.brandPale, color: t.brand, fontSize: 13, fontWeight: '600' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 22 },
-  compact: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 18, backgroundColor: t.surface, borderWidth: 1, borderColor: t.line },
+  compact: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 12, backgroundColor: t.surface, borderWidth: 1, borderColor: t.line },
   compactTitle: { color: t.ink, fontSize: 15, fontWeight: '600' },
 });

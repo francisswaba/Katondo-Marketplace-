@@ -47,7 +47,7 @@ export default function AuctionBid({ auctionId, compact = false, onLoaded }: { a
 
   return (
     <View>
-      <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', justifyContent: 'space-between', padding: 16, borderRadius: 20, borderWidth: live ? 2 : 1, borderColor: live ? theme.live : theme.line, backgroundColor: theme.surface, marginTop: 14 }}>
+      <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', justifyContent: 'space-between', padding: 16, borderRadius: 12, borderWidth: 1, borderColor: live ? theme.live : theme.line, backgroundColor: theme.surface, marginTop: 14 }}>
         <View>
           <P muted small>{auction.currentBidMinor === null ? 'Starting bid' : 'Current bid'}</P>
           <Text style={{ color: theme.ink, fontSize: 28, fontWeight: '800', fontFamily: rounded, letterSpacing: -0.8 }}>{money(auction.currentBidMinor ?? auction.startingBidMinor, auction.currency)}</Text>
@@ -69,7 +69,7 @@ export default function AuctionBid({ auctionId, compact = false, onLoaded }: { a
           <Field label="Your bid (K)" keyboardType="decimal-pad" value={amount} onChangeText={(value) => { touched.current = true; setAmount(value); }} hint={`Bid ${money(auction.minNextBidMinor, auction.currency)} or more.`} />
           <Row style={{ flexWrap: 'wrap', marginTop: 8 }}>
             {quick.map((value) => (
-              <Pressable key={value} accessibilityRole="button" onPress={() => { touched.current = true; setAmount(String(value / 100)); }} style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: theme.line, backgroundColor: theme.surface }}>
+              <Pressable key={value} accessibilityRole="button" onPress={() => { touched.current = true; setAmount(String(value / 100)); }} style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, borderWidth: 1, borderColor: theme.line, backgroundColor: theme.surface }}>
                 <Text style={{ color: theme.ink, fontWeight: '700', fontSize: 13 }}>{money(value, auction.currency)}</Text>
               </Pressable>
             ))}

@@ -31,7 +31,7 @@ function Chips({ options, value, onChange }: { options: Array<[string, string]>;
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 6 }}>
       {options.map(([key, label]) => (
         <Pressable key={key} accessibilityRole="radio" accessibilityState={{ selected: value === key }} onPress={() => onChange(key)}
-          style={{ paddingHorizontal: 14, minHeight: 40, justifyContent: 'center', borderRadius: 999, borderWidth: 1, borderColor: value === key ? theme.brand : theme.line, backgroundColor: value === key ? theme.brandPale : theme.surface }}>
+          style={{ paddingHorizontal: 14, minHeight: 40, justifyContent: 'center', borderRadius: 12, borderWidth: 1, borderColor: value === key ? theme.brand : theme.line, backgroundColor: value === key ? theme.brandPale : theme.surface }}>
           <Text style={{ color: value === key ? theme.brand : theme.ink, fontWeight: '600', fontSize: 14 }}>{label}</Text>
         </Pressable>
       ))}
@@ -120,7 +120,7 @@ export default function StudioScreen() {
           const locked = (index > 0 && !productType) || (index > 1 && !detailsComplete);
           return (
             <Pressable key={label} accessibilityRole="tab" accessibilityState={{ selected: index === step, disabled: locked }} disabled={locked} onPress={() => setStep(index)}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: index === step ? theme.ink : 'transparent', opacity: locked ? 0.4 : 1 }}>
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12, backgroundColor: index === step ? theme.ink : 'transparent', opacity: locked ? 0.4 : 1 }}>
               <Text style={{ color: index === step ? theme.paper : index < step ? theme.brand : theme.muted, fontWeight: '800', fontSize: 13 }}>{index < step ? '✓' : index + 1}</Text>
               <Text style={{ color: index === step ? theme.paper : theme.muted, fontWeight: '600', fontSize: 13 }}>{label}</Text>
             </Pressable>
@@ -135,7 +135,7 @@ export default function StudioScreen() {
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12, marginTop: 12 }}>
             {productTypes.map((item) => (
               <Pressable key={item.id} accessibilityRole="button" accessibilityState={{ selected: productType === item.id }} onPress={() => chooseType(item.id)}
-                style={{ width: '48%', padding: 10, borderRadius: 18, borderWidth: productType === item.id ? 2 : 1, borderColor: productType === item.id ? theme.brand : theme.line, backgroundColor: theme.surface }}>
+                style={{ width: '48%', padding: 10, borderRadius: 12, borderWidth: productType === item.id ? 2 : 1, borderColor: productType === item.id ? theme.brand : theme.line, backgroundColor: theme.surface }}>
                 <TypeArt type={item.id} height={60} radius={12} />
                 <Text style={{ color: theme.ink, fontWeight: '700', fontSize: 15, marginTop: 8 }}>{item.label}</Text>
                 <Text style={{ color: theme.muted, fontSize: 12, marginTop: 2 }} numberOfLines={2}>{item.description}</Text>

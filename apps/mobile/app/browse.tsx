@@ -26,13 +26,13 @@ export default function BrowseScreen() {
       && (!words || `${listing.title} ${listing.description} ${listing.categoryName} ${listing.sellerName} ${Object.values(listing.attributes).join(' ')}`.toLowerCase().includes(words)));
   }, [catalogue, query, type, category]);
 
-  const chip = (on: boolean) => ({ flexDirection: 'row' as const, alignItems: 'center' as const, gap: 8, paddingVertical: 6, paddingHorizontal: 14, minHeight: 38, borderRadius: 999, borderWidth: 1, borderColor: on ? theme.ink : theme.line, backgroundColor: on ? theme.ink : theme.surface });
+  const chip = (on: boolean) => ({ flexDirection: 'row' as const, alignItems: 'center' as const, gap: 8, paddingVertical: 6, paddingHorizontal: 14, minHeight: 38, borderRadius: 12, borderWidth: 1, borderColor: on ? theme.ink : theme.line, backgroundColor: on ? theme.ink : theme.surface });
   const chipText = (on: boolean) => ({ color: on ? theme.paper : theme.ink, fontSize: 14, fontWeight: '600' as const });
 
   return (
     <Screen refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }}>
       <H1>Browse</H1>
-      <View style={{ borderRadius: 999, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.line, paddingHorizontal: 18, marginTop: 6 }}>
+      <View style={{ borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.line, paddingHorizontal: 18, marginTop: 6 }}>
         <TextInput value={query} onChangeText={setQuery} placeholder="Search cars, phones, chitenge…" placeholderTextColor={theme.muted} accessibilityLabel="Search" returnKeyType="search" clearButtonMode="while-editing" style={{ height: 50, fontSize: 16, color: theme.ink }} />
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 14 }}>

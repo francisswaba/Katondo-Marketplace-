@@ -85,7 +85,7 @@ export default function ListingScreen() {
       </View>
 
       {auction ? (
-        <Pressable accessibilityRole="link" onPress={() => go(`/auctions/${auction.id}`)} style={{ marginTop: 18, padding: 16, borderRadius: 20, backgroundColor: theme.livePale, gap: 6 }}>
+        <Pressable accessibilityRole="link" onPress={() => go(`/auctions/${auction.id}`)} style={{ marginTop: 18, padding: 16, borderRadius: 12, backgroundColor: theme.livePale, gap: 6 }}>
           <Text style={{ color: theme.live, fontWeight: '800', fontSize: 13 }}>{auction.status === 'live' ? 'LIVE AUCTION' : 'AUCTION SOON'}</Text>
           <Text style={{ color: theme.ink, fontSize: 22, fontWeight: '800', fontFamily: rounded }}>{money(auction.currentBidMinor ?? auction.startingBidMinor, auction.currency)} <Text style={{ fontSize: 14, fontWeight: '500', color: theme.muted }}>{auction.currentBidMinor === null ? 'starting bid' : `after ${auction.bidCount} bids`}</Text></Text>
           <Text style={{ color: theme.muted, fontSize: 13 }}>{auction.status === 'live' ? 'Ends in ' : 'Starts in '}<Countdown endsAt={auction.status === 'live' ? auction.endsAt : auction.startsAt} style={{ fontSize: 13 }} /></Text>
@@ -140,17 +140,17 @@ const styles = (t: Theme) => StyleSheet.create({
   title: { color: t.ink, fontSize: 32, fontWeight: '800', letterSpacing: -1.1, lineHeight: 35, marginTop: 6 },
   price: { color: t.ink, fontSize: 30, fontWeight: '700', fontFamily: rounded, marginTop: 12 },
   muted: { color: t.muted, fontSize: 13 },
-  facts: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 20, borderRadius: 20, borderWidth: 1, borderColor: t.line, backgroundColor: t.surface, overflow: 'hidden' },
+  facts: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 20, borderRadius: 12, borderWidth: 1, borderColor: t.line, backgroundColor: t.surface, overflow: 'hidden' },
   fact: { width: '50%', padding: 14, gap: 3, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.line, marginTop: -StyleSheet.hairlineWidth },
   factValue: { color: t.ink, fontSize: 15, fontWeight: '600', textTransform: 'capitalize' },
   actions: { flexDirection: 'row', gap: 10, marginTop: 20 },
-  buy: { flex: 1, height: 52, borderRadius: 26, backgroundColor: t.brand, alignItems: 'center', justifyContent: 'center' },
+  buy: { flex: 1, height: 52, borderRadius: 12, backgroundColor: t.brand, alignItems: 'center', justifyContent: 'center' },
   buyText: { color: '#fff', fontSize: 16, fontWeight: '700' },
-  message: { height: 50, marginTop: 10, borderRadius: 25, borderWidth: 1, borderColor: t.line, backgroundColor: t.surface, alignItems: 'center', justifyContent: 'center' },
+  message: { height: 50, marginTop: 10, borderRadius: 12, borderWidth: 1, borderColor: t.line, backgroundColor: t.surface, alignItems: 'center', justifyContent: 'center' },
   messageText: { color: t.ink, fontSize: 16, fontWeight: '600' },
   subheading: { color: t.ink, fontSize: 19, fontWeight: '700', marginTop: 28 },
   body: { color: t.muted, fontSize: 16, lineHeight: 24, marginTop: 6 },
-  seller: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 26, padding: 14, borderRadius: 20, borderWidth: 1, borderColor: t.line, backgroundColor: t.surface },
+  seller: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 26, padding: 14, borderRadius: 12, borderWidth: 1, borderColor: t.line, backgroundColor: t.surface },
   avatar: { width: 46, height: 46, borderTopLeftRadius: 16, borderTopRightRadius: 16, borderBottomRightRadius: 16, borderBottomLeftRadius: 23, backgroundColor: t.brand, alignItems: 'center', justifyContent: 'center' },
   avatarText: { color: '#fff', fontSize: 20, fontWeight: '800' },
   sellerName: { color: t.ink, fontSize: 16, fontWeight: '700' },

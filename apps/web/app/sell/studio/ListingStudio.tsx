@@ -286,7 +286,7 @@ export default function ListingStudio({ market, categories }: { market: MarketCo
                 <button type="button" className="button-quiet" onClick={() => setStep(2)}>Back</button>
                 {canSave && <button type="button" className="button-quiet" disabled={saving || mediaBusy} onClick={() => save(false)}>Save draft</button>}
                 {canPublish && <button type="button" className="button-primary" disabled={saving || mediaBusy} onClick={() => save(true)}>{saving ? 'Publishing…' : mediaBusy ? 'Waiting for uploads…' : 'Publish'}</button>}
-                {!canSave && notice?.action && <a className="button-primary" href={notice.action.href}>{notice.action.label}</a>}
+                {!canSave && notice?.action && <a className="button-quiet" href={notice.action.href}>{notice.action.label}</a>}
               </div>
             </section>
           )}

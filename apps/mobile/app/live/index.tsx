@@ -22,9 +22,9 @@ export default function LiveScreen() {
 
   const tile = (stream: LiveStream) => (
     <Pressable key={stream.id} accessibilityRole="link" accessibilityLabel={`${stream.title}, ${stream.sellerName}${stream.status === 'live' ? ', live now' : ''}`} onPress={() => go(`/live/${stream.id}`)} style={{ width: '48%' }}>
-      <View style={{ height: 120, borderRadius: 16, overflow: 'hidden', backgroundColor: '#0b1a13' }}>
+      <View style={{ height: 120, borderRadius: 12, overflow: 'hidden', backgroundColor: '#0b1a13' }}>
         {stream.posterUrl && <Image source={{ uri: stream.posterUrl }} style={{ width: '100%', height: '100%' }} />}
-        {stream.status === 'live' && <Text style={{ position: 'absolute', left: 8, top: 8, backgroundColor: theme.live, color: '#fff', fontSize: 11, fontWeight: '800', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, overflow: 'hidden' }}>LIVE</Text>}
+        {stream.status === 'live' && <Text style={{ position: 'absolute', left: 8, top: 8, backgroundColor: theme.live, color: '#fff', fontSize: 11, fontWeight: '800', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 12, overflow: 'hidden' }}>LIVE</Text>}
       </View>
       <Text style={{ color: theme.ink, fontWeight: '700', marginTop: 6 }} numberOfLines={2}>{stream.title}</Text>
       <Text style={{ color: theme.muted, fontSize: 12 }}>{stream.sellerName}{stream.status !== 'live' && stream.startedAt ? ` · ${shortDate(stream.startedAt)}` : ''}</Text>

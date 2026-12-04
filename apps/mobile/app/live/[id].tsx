@@ -13,9 +13,9 @@ import type { LiveStream } from './index';
 function Player({ src, live }: { src: string; live: boolean }) {
   const player = useVideoPlayer(src, (instance) => { instance.loop = false; instance.play(); });
   return (
-    <View style={{ aspectRatio: 16 / 9, borderRadius: 18, overflow: 'hidden', backgroundColor: '#000' }}>
+    <View style={{ aspectRatio: 16 / 9, borderRadius: 12, overflow: 'hidden', backgroundColor: '#000' }}>
       <VideoView player={player} style={{ width: '100%', height: '100%' }} nativeControls fullscreenOptions={{ enable: true }} contentFit="contain" />
-      {live && <Text style={{ position: 'absolute', left: 10, top: 10, backgroundColor: '#f2631c', color: '#fff', fontSize: 12, fontWeight: '800', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, overflow: 'hidden' }}>LIVE</Text>}
+      {live && <Text style={{ position: 'absolute', left: 10, top: 10, backgroundColor: '#f2631c', color: '#fff', fontSize: 12, fontWeight: '800', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, overflow: 'hidden' }}>LIVE</Text>}
     </View>
   );
 }
@@ -37,7 +37,7 @@ export default function WatchScreen() {
   return (
     <Screen>
       {stream.playbackUrl ? <Player key={stream.playbackUrl} src={stream.playbackUrl} live={stream.status === 'live'} />
-        : <View style={{ aspectRatio: 16 / 9, borderRadius: 18, backgroundColor: '#0b1a13', alignItems: 'center', justifyContent: 'center', padding: 20 }}><Text style={{ color: '#e9f2ed', textAlign: 'center' }}>{stream.status === 'waiting' ? `${stream.sellerName} hasn’t started yet. This updates by itself.` : 'This video has ended.'}</Text></View>}
+        : <View style={{ aspectRatio: 16 / 9, borderRadius: 12, backgroundColor: '#0b1a13', alignItems: 'center', justifyContent: 'center', padding: 20 }}><Text style={{ color: '#e9f2ed', textAlign: 'center' }}>{stream.status === 'waiting' ? `${stream.sellerName} hasn’t started yet. This updates by itself.` : 'This video has ended.'}</Text></View>}
       <Text accessibilityRole="header" style={{ color: theme.ink, fontSize: 24, fontWeight: '800', letterSpacing: -0.7, marginTop: 14 }}>{stream.title}</Text>
       <P muted><Text style={{ color: theme.brand, fontWeight: '600' }} onPress={() => go(`/shop/${stream.sellerId}`)}>{stream.sellerName}</Text>{stream.status === 'ended' ? ' · recorded' : ''}</P>
       <View style={{ marginTop: 10 }}><SaveButton kind="shop" id={stream.sellerId} name={stream.sellerName} /></View>
@@ -55,7 +55,7 @@ export default function WatchScreen() {
               const image = listing.media.find((item) => item.type === 'image');
               return (
                 <Pressable key={listing.id} accessibilityRole="link" onPress={() => go(`/listing/${listing.id}`)} style={{ width: 130 }}>
-                  {image ? <Image source={{ uri: image.thumbnailUrl ?? image.url }} style={{ width: 130, height: 130, borderRadius: 14 }} /> : <View style={{ width: 130, height: 130, borderRadius: 14, backgroundColor: theme.brandPale, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: theme.brand, fontWeight: '800', fontSize: 24 }}>{listing.title.slice(0, 1)}</Text></View>}
+                  {image ? <Image source={{ uri: image.thumbnailUrl ?? image.url }} style={{ width: 130, height: 130, borderRadius: 12 }} /> : <View style={{ width: 130, height: 130, borderRadius: 12, backgroundColor: theme.brandPale, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: theme.brand, fontWeight: '800', fontSize: 24 }}>{listing.title.slice(0, 1)}</Text></View>}
                   <Text style={{ color: theme.ink, fontWeight: '600', marginTop: 4 }} numberOfLines={2}>{listing.title}</Text>
                   <Text style={{ color: theme.ink, fontWeight: '800' }}>{money(listing.priceMinor, listing.currency)}</Text>
                 </Pressable>

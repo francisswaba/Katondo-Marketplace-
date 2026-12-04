@@ -56,7 +56,7 @@ export default function LiveBroadcaster({ url, onState }: BroadcasterProps) {
   const live = state === 'sending' || state === 'trouble' || state === 'connecting';
   return (
     <View>
-      <View style={{ height: 420, borderRadius: 22, overflow: 'hidden', backgroundColor: '#000' }}>
+      <View style={{ height: 420, borderRadius: 12, overflow: 'hidden', backgroundColor: '#000' }}>
         <RtmpPublisherView
           style={StyleSheet.absoluteFill}
           videoCodec="h264" audioCodec="aac" aspectRatioMode="adjust" audioSource="camcorder" streamMode="balanced" forceHardwareCodec thermalWarningThreshold="severe" noiseSuppression={false} autoRotateStream={false} mirrorStream={false}
@@ -66,7 +66,7 @@ export default function LiveBroadcaster({ url, onState }: BroadcasterProps) {
           foregroundServiceIcon="" pictureInPictureEnabled={false}
           hybridRef={hybridRef}
         />
-        <View style={{ position: 'absolute', top: 12, left: 12, backgroundColor: state === 'sending' ? theme.live : 'rgba(0,0,0,0.6)', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 }}>
+        <View style={{ position: 'absolute', top: 12, left: 12, backgroundColor: state === 'sending' ? theme.live : 'rgba(0,0,0,0.6)', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12 }}>
           <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>{state === 'sending' ? '● ' : ''}{label[state]}</Text>
         </View>
       </View>

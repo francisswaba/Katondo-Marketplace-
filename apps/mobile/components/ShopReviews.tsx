@@ -60,7 +60,7 @@ const styles = (t: Theme) => StyleSheet.create({
   section: { marginTop: 32, paddingTop: 24, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.line },
   heading: { color: t.ink, fontSize: 24, fontWeight: '700', letterSpacing: -0.6, marginBottom: 16 },
   muted: { color: t.muted, fontSize: 13 },
-  summary: { flexDirection: 'row', gap: 22, alignItems: 'center', padding: 18, borderRadius: 24, backgroundColor: t.surface, borderWidth: 1, borderColor: t.line, marginBottom: 8 },
+  summary: { flexDirection: 'row', gap: 22, alignItems: 'center', padding: 18, borderRadius: 12, backgroundColor: t.surface, borderWidth: 1, borderColor: t.line, marginBottom: 8 },
   average: { color: t.ink, fontSize: 48, fontWeight: '800', fontFamily: rounded, letterSpacing: -1, lineHeight: 52 },
   barRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   bar: { flex: 1, height: 7, borderRadius: 4, backgroundColor: t.line, overflow: 'hidden' },
@@ -68,6 +68,6 @@ const styles = (t: Theme) => StyleSheet.create({
   review: { paddingVertical: 18, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.line },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   text: { color: t.ink, fontSize: 15, lineHeight: 22, marginTop: 6 },
-  reply: { marginTop: 12, padding: 14, borderRadius: 16, backgroundColor: t.surface, borderWidth: 1, borderColor: t.line },
+  reply: { marginTop: 12, padding: 14, borderRadius: 12, backgroundColor: t.surface, borderWidth: 1, borderColor: t.line },
   replyTitle: { color: t.ink, fontSize: 13, fontWeight: '700' },
 });

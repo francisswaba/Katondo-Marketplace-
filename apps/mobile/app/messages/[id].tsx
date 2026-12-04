@@ -119,7 +119,7 @@ export default function ThreadScreen() {
         {!thread && <Notice><P small>Keep chatting and paying on Katondo. Never send a deposit by mobile money or bank transfer before you’ve seen the item.</P></Notice>}
         {thread?.messages.map((message) => (
           <View key={message.id} style={{ alignItems: message.mine ? 'flex-end' : 'flex-start' }}>
-            <View style={{ maxWidth: '82%', paddingHorizontal: 14, paddingVertical: 10, borderRadius: 18, borderBottomRightRadius: message.mine ? 6 : 18, borderBottomLeftRadius: message.mine ? 18 : 6, backgroundColor: message.mine ? theme.brand : theme.surface, borderWidth: message.mine ? 0 : 1, borderColor: theme.line }}>
+            <View style={{ maxWidth: '82%', paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12, borderBottomRightRadius: message.mine ? 6 : 18, borderBottomLeftRadius: message.mine ? 18 : 6, backgroundColor: message.mine ? theme.brand : theme.surface, borderWidth: message.mine ? 0 : 1, borderColor: theme.line }}>
               <Text style={{ color: message.mine ? '#fff' : theme.ink, fontSize: 15, lineHeight: 21, fontStyle: message.removed ? 'italic' : 'normal' }}>{message.removed ? 'Message removed by Katondo' : message.body}</Text>
               <Text style={{ color: message.mine ? 'rgba(255,255,255,0.75)' : theme.muted, fontSize: 11, marginTop: 4, alignSelf: 'flex-end' }}>{timeLabel(message.createdAt)}</Text>
             </View>
@@ -136,7 +136,7 @@ export default function ThreadScreen() {
             {!thread && (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 10 }}>
                 {quickStarts.map((text) => (
-                  <Pressable key={text} accessibilityRole="button" onPress={() => setDraft(text)} style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: theme.line, backgroundColor: theme.surface }}>
+                  <Pressable key={text} accessibilityRole="button" onPress={() => setDraft(text)} style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12, borderWidth: 1, borderColor: theme.line, backgroundColor: theme.surface }}>
                     <Text style={{ color: theme.ink, fontSize: 14 }}>{text}</Text>
                   </Pressable>
                 ))}
