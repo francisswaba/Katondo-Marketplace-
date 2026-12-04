@@ -333,13 +333,13 @@ export function createAdministrationRouter(pool: Pool, authenticate: Authenticat
       }
       await client.query(`
         UPDATE release_controls SET
-          status = $3,
-          approver_authority = CASE WHEN $3 = 'approved' THEN $4 ELSE NULL END,
-          evidence_reference = CASE WHEN $3 = 'approved' THEN $5 ELSE NULL END,
-          notes = NULLIF($6, ''),
-          approved_by_user_id = CASE WHEN $3 = 'approved' THEN $7 ELSE NULL END,
-          approved_at = CASE WHEN $3 = 'approved' THEN NOW() ELSE NULL END,
-          expires_at = CASE WHEN $3 = 'approved' THEN $8 ELSE NULL END,
+          status = $3::text,
+          approver_authority = CASE WHEN $3::text = 'approved' THEN $4::text ELSE NULL END,
+          evidence_reference = CASE WHEN $3::text = 'approved' THEN $5::text ELSE NULL END,
+          notes = NULLIF($6::text, ''),
+          approved_by_user_id = CASE WHEN $3::text = 'approved' THEN $7::uuid ELSE NULL END,
+          approved_at = CASE WHEN $3::text = 'approved' THEN NOW() ELSE NULL END,
+          expires_at = CASE WHEN $3::text = 'approved' THEN $8::timestamptz ELSE NULL END,
           updated_at = NOW()
         WHERE country_code = $1 AND control_key = $2
       `, [market.countryCode, controlKey, status, approverAuthority, evidenceReference, notes, actorUserId, expiresAt?.toISOString() ?? null]);
