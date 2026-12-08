@@ -94,11 +94,19 @@ export default function GoLiveClient() {
           </div>
           <h2>Stream from your phone</h2>
           <ol className="golive-steps">
-            <li>Install <strong>Larix Broadcaster</strong> (free, Android and iPhone).</li>
-            <li>In Larix, open Settings → Connections → New connection, and paste the address below as the URL, with your stream key added on the end after a slash.</li>
-            <li>Point the camera at your items and press the record button. Keep the phone on Wi-Fi or strong data.</li>
+            <li>Open the <strong>Katondo app</strong> and go to Sell → Go live. Set up your live video there, or use the one you just made.</li>
+            <li>Tap <strong>Start sending video</strong>. Allow the camera and microphone when your phone asks.</li>
+            <li>Point the camera at your items. Keep the phone on Wi-Fi or strong data. This page changes to “You’re live” within a few seconds.</li>
           </ol>
-          {session.server && session.streamKey && <Copy label="Phone URL" value={`${session.server}/${session.streamKey}`} secret />}
+          <details className="golive-backup">
+            <summary>The app camera isn’t working? Use Larix Broadcaster instead</summary>
+            <ol className="golive-steps">
+              <li>Install <strong>Larix Broadcaster</strong> (free, Android and iPhone).</li>
+              <li>In Larix, open Settings → Connections → New connection, and paste the address below as the URL.</li>
+              <li>Point the camera at your items and press the record button.</li>
+            </ol>
+            {session.server && session.streamKey && <Copy label="Phone URL" value={`${session.server}/${session.streamKey}`} secret />}
+          </details>
           <h2>Or from a computer (OBS)</h2>
           {session.secureServer && <Copy label="Server" value={session.secureServer} />}
           {session.streamKey && <Copy label="Stream key" value={session.streamKey} secret />}

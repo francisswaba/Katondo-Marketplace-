@@ -30,7 +30,12 @@ async function mux<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, b
     body: body === undefined ? undefined : JSON.stringify(body),
     signal: AbortSignal.timeout(15_000),
   });
-  if (!response.ok) throw new Error(`Mux answered ${response.status}`);
+  if (!response.ok) {
+    // Mux explains a rejected request in the body; keep it in the server log (never sent to the browser) so a 400 can be fixed.
+    const detail = (await response.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 300);
+    console.error(`Mux ${method} ${path} answered ${response.status}: ${detail}`);
+    throw new Error(`Mux answered ${response.status}`);
+  }
   const payload = await response.json().catch(() => null) as { data?: T } | null;
   return payload?.data ?? null;
 }
