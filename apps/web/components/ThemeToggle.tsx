@@ -8,7 +8,8 @@ type Mode = 'light' | 'dark';
 function currentMode(): Mode {
   const chosen = document.documentElement.dataset.theme;
   if (chosen === 'light' || chosen === 'dark') return chosen;
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  if (chosen === 'system') return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  return 'light';
 }
 
 export function setTheme(theme: 'light' | 'dark' | 'system') {

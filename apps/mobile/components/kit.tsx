@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Appearance, Easing, Image, Platform, Pressable, Text, View, useColorScheme } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Image, Platform, Pressable, Text, View, useColorScheme } from 'react-native';
+import { chooseTheme } from '../lib/theme';
 import { getProductType, type Listing, type ProductType } from '@katondo/contracts';
 
 
@@ -92,13 +93,13 @@ export function BrandMark({ size = 26, colour, live = false }: { size?: number; 
   );
 }
 
-/** Light/dark switch. Overrides the phone's setting for as long as the app is open. */
+/** Light/dark switch. The choice is remembered on this phone; light is the default. */
 export function ThemeSwitch({ theme, isDark }: { theme: Theme; isDark: boolean }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-      onPress={() => Appearance.setColorScheme(isDark ? 'light' : 'dark')}
+      onPress={() => void chooseTheme(isDark ? 'light' : 'dark')}
       hitSlop={8}
       style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: theme.line, backgroundColor: theme.surface, alignItems: 'center', justifyContent: 'center' }}
     >

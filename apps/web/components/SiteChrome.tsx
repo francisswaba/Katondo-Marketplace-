@@ -4,7 +4,7 @@ import CartBadge from './CartBadge';
 import NotificationsBell from './NotificationsBell';
 import { getFeatures } from '../lib/catalogue';
 import ThemeToggle from './ThemeToggle';
-import AccountMenu from './AccountMenu';
+import AuthControl from './AuthControl';
 
 type NavKey = 'home' | 'browse' | 'sell' | 'messages' | 'account';
 
@@ -44,12 +44,12 @@ export async function SiteHeader({ query = '', live = false }: { query?: string;
         {features.messaging && <a href="/messages" className="messages-link">Messages<MessagesBadge /></a>}
         <a href="/saved">Saved</a>
         {features.checkout && <a href="/cart" className="messages-link">Cart<CartBadge /></a>}
-        <AccountMenu support={features.support} />
         <a className="button-quiet" href="/sell/studio">Sell an item</a>
       </nav>
       {features.checkout && <a href="/cart" className="header-cart" aria-label="Cart"><Icon name="cart" /><CartBadge /></a>}
       <NotificationsBell />
       <ThemeToggle />
+      <AuthControl support={features.support} />
     </header>
   );
 }

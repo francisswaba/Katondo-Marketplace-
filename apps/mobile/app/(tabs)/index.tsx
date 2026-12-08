@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { productTypes, type CatalogueResponse, type FeatureFlags } from '@katondo/contracts';
+import AccountButton from '../../components/AccountButton';
 import ListingTile from '../../components/ListingTile';
 import { go } from '../../components/ui';
 import { fetchJson } from '../../components/kit';
@@ -39,7 +40,10 @@ export default function MarketplaceHome() {
             <BrandMark colour={theme.brand} />
             <Text style={s.brand}>katondo</Text>
           </View>
-          <ThemeSwitch theme={theme} isDark={isDark} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <ThemeSwitch theme={theme} isDark={isDark} />
+            <AccountButton theme={theme} isDark={isDark} />
+          </View>
         </View>
         <Text style={s.heading}>Buy and sell anything in {countryName}.</Text>
         <View style={s.search}>

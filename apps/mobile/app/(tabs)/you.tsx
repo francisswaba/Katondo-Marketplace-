@@ -46,6 +46,7 @@ export default function YouScreen() {
         <View>
           <H1>{account?.displayName || name ? `Hello, ${(account?.displayName || name || '').split(' ')[0]}` : 'Your account'}</H1>
           {(account?.email || email) ? <P muted>{account?.email || email}</P> : null}
+          <Button label="Sign out" kind="quiet" onPress={() => void signOut()} style={{ marginTop: 16 }} />
           {account?.status === 'pending_deletion' && <Notice tone="error">Your account is closing. Open Settings to restore it.</Notice>}
         </View>
       )}
@@ -72,7 +73,7 @@ export default function YouScreen() {
       <LinkRow label="Terms of use" onPress={() => openWeb('/terms')} />
       {isStaff && <LinkRow label="Katondo staff workspace" detail="Opens the secure website" onPress={() => openWeb('/admin')} />}
 
-      {signedIn && <Button label="Sign out" kind="quiet" onPress={() => void signOut()} style={{ marginTop: 32 }} />}
+      {signedIn && <Button label="Sign out" kind="text" onPress={() => void signOut()} style={{ marginTop: 24, alignSelf: 'center' }} />}
       <Text style={{ color: theme.muted, fontSize: 12, textAlign: 'center', marginTop: 24 }}>Katondo.zm Marketplace · Lusaka, Zambia</Text>
     </Screen>
   );

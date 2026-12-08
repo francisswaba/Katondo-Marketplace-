@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Appearance, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { accountRestoreDays } from '@katondo/contracts';
 import Screen from '../components/Screen';
 import { useTheme } from '../components/kit';
 import { Button, Card, Field, H1, H2, Loading, Notice, P, SignInNeeded, Tabs, Toggle } from '../components/ui';
 import { useAuth } from '../lib/auth';
+import { chooseTheme } from '../lib/theme';
 import { pushState, registerPush } from '../lib/push';
 
 type Preferences = {
@@ -33,7 +34,7 @@ export default function SettingsScreen() {
 
   function update<K extends keyof Preferences>(key: K, value: Preferences[K]) {
     setPrefs((current) => current && { ...current, [key]: value });
-    if (key === 'theme') Appearance.setColorScheme(value === 'system' ? 'unspecified' : value as 'light' | 'dark');
+    if (key === 'theme') void chooseTheme(value as 'light' | 'dark' | 'system');
   }
   async function save() {
     if (!prefs) return;
@@ -57,6 +58,11 @@ export default function SettingsScreen() {
   return (
     <Screen>
       <H1>Settings</H1>
+      <Card>
+        <P style={{ fontWeight: '800' }}>{data.account.displayName || 'Your account'}</P>
+        {data.account.email ? <P small muted style={{ marginTop: 2 }}>{data.account.email}</P> : null}
+        <Button label="Sign out" kind="quiet" onPress={() => void signOut()} style={{ marginTop: 16 }} />
+      </Card>
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
       {data.account.status === 'pending_deletion' && (
         <Card style={{ borderColor: theme.danger }}>

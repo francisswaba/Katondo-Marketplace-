@@ -15,18 +15,15 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f4f7f5' },
-    { media: '(prefers-color-scheme: dark)', color: '#08130e' },
-  ],
+  themeColor: '#f4f7f5',
 };
 
-// Applies the saved light/dark choice before the page paints, so it never flashes the wrong theme.
-const themeScript = `try{var t=localStorage.getItem('katondo-theme');if(t==='light'||t==='dark'||t==='system')document.documentElement.dataset.theme=t}catch(e){}`;
+// Light is the default. A saved choice (light, dark or "use device setting") is applied before the page paints, so it never flashes the wrong theme.
+const themeScript = `try{var t=localStorage.getItem('katondo-theme');document.documentElement.dataset.theme=(t==='light'||t==='dark'||t==='system')?t:'light'}catch(e){document.documentElement.dataset.theme='light'}`;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang={market.locale} suppressHydrationWarning>
+    <html lang={market.locale} data-theme="light" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>

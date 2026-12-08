@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import AccountButton from './AccountButton';
 import { BrandMark, ThemeSwitch, useTheme } from './kit';
 
 function goBack() {
@@ -26,7 +27,10 @@ export default function Screen({ children, refreshing, onRefresh, tab, scroll = 
           <BrandMark size={22} colour={theme.brand} />
           <Text style={{ color: theme.ink, fontSize: 18, fontWeight: '800', letterSpacing: -0.7 }}>katondo</Text>
         </Pressable>
-        <ThemeSwitch theme={theme} isDark={isDark} />
+        <View style={styles.actions}>
+          <ThemeSwitch theme={theme} isDark={isDark} />
+          <AccountButton theme={theme} isDark={isDark} />
+        </View>
       </View>
       {scroll ? (
         <ScrollView
@@ -45,4 +49,5 @@ const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 8, borderBottomWidth: StyleSheet.hairlineWidth },
   back: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
 });
