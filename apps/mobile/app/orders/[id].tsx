@@ -9,10 +9,15 @@ import { useAuth } from '../../lib/auth';
 import { dateTime, fulfilmentLabel, money, sellerStatusLabels, statusLabels, type OrderSummary } from '../../lib/orders';
 
 type Detail = OrderSummary & {
-  listingId: string | null; deliveryAddress: string | null; contactPhone: string | null; note: string | null;
+  listingId: string | null; deliveryAddress: string | null; deliveryPin: { lat: number; lng: number } | null; deliveryLandmark: string | null; contactPhone: string | null; note: string | null;
   cancelReason: string | null; cancelledBy: string | null;
   items: Array<{ listingId: string | null; title: string; unitPriceMinor: number; quantity: number; lineTotalMinor: number }>;
   events: Array<{ status: string; actor: string; note: string | null; at: string }>;
+};
+type Courier = { reference: string; status: string; driverName: string | null; deliveryCode: string | null };
+const courierText: Record<string, string> = {
+  unassigned: 'We’re finding a driver.', assigned: 'A driver has been chosen.', accepted: 'Your driver is on the way to collect it.',
+  picked_up: 'Your order is out for delivery.', delivered: 'Delivered.', failed: 'We couldn’t deliver. Delivery support will contact you.', cancelled: 'This delivery was cancelled.',
 };
 type Payload = { role: 'buyer' | 'seller'; actions: string[]; order: Detail };
 
@@ -35,9 +40,12 @@ export default function OrderScreen() {
   const [busy, setBusy] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState('');
+  const [courier, setCourier] = useState<Courier | null>(null);
 
   const load = useCallback(() => api<Payload>(`/api/orders/${id}`).then(setData).catch((failure: Error) => setError(failure.message)), [api, id]);
   useEffect(() => { if (signedIn) void load(); void fetchJson<FeatureFlags>('/api/features').then(setFeatures); }, [signedIn, load]);
+  // Katondo delivery may not apply to this order, or may be off; no delivery just means no card.
+  useEffect(() => { if (signedIn) api<Courier>(`/api/orders/${id}/delivery`).then(setCourier).catch(() => setCourier(null)); }, [signedIn, api, id]);
 
   if (ready && !signedIn) return <Screen><SignInNeeded title="Order" text="Sign in to see this order." /></Screen>;
   if (!data) return <Screen>{error ? <Notice tone="error">{error}</Notice> : <Loading />}</Screen>;
@@ -118,6 +126,15 @@ export default function OrderScreen() {
 
       <H2>{order.fulfilment === 'seller_delivery' ? 'Delivery' : 'Collection'}</H2>
       {order.deliveryAddress ? <P>{order.deliveryAddress}</P> : null}
+      {order.deliveryLandmark ? <P style={{ marginTop: 4 }}><Text style={{ fontWeight: '700' }}>Landmark: </Text>{order.deliveryLandmark}</P> : null}
+      {order.deliveryPin ? <Text style={{ color: theme.brand, fontSize: 15, fontWeight: '600', marginTop: 4 }} onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${order.deliveryPin!.lat},${order.deliveryPin!.lng}`)}>Open the delivery pin in maps</Text> : null}
+      {role === 'buyer' && courier && (
+        <Card style={{ marginTop: 12 }}>
+          <Text style={{ color: theme.ink, fontWeight: '700', fontSize: 15 }}>{courierText[courier.status] ?? 'Delivery in progress.'}</Text>
+          {courier.driverName && courier.status !== 'cancelled' ? <P style={{ marginTop: 4 }}>Your driver: {courier.driverName}</P> : null}
+          {courier.deliveryCode ? <><P style={{ marginTop: 8 }}>Give the driver this code when your order arrives:</P><Text selectable style={{ color: theme.ink, fontWeight: '800', fontSize: 28, letterSpacing: 6, marginTop: 4 }}>{courier.deliveryCode}</Text></> : null}
+        </Card>
+      )}
       {role === 'seller' && order.contactPhone && <Text style={{ color: theme.brand, fontSize: 15, fontWeight: '600', marginTop: 4 }} onPress={() => Linking.openURL(`tel:${order.contactPhone}`)}>Call the buyer: {order.contactPhone}</Text>}
       {order.note ? <P style={{ marginTop: 4 }}><Text style={{ fontWeight: '700' }}>Note from the buyer: </Text>{order.note}</P> : null}
       {features?.messaging && order.listingId && role === 'buyer' && <Button label={`Message ${order.sellerName}`} kind="quiet" onPress={() => go(`/messages/new?listing=${order.listingId}`)} style={{ marginTop: 16 }} />}

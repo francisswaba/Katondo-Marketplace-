@@ -1,3 +1,4 @@
+import { readPin, pinProblem } from './location.js';
 import { randomUUID } from 'node:crypto';
 import express, { type Router } from 'express';
 import type { Pool, PoolClient } from 'pg';
@@ -216,6 +217,9 @@ export function createOrdersRouter(pool: Pool, authenticate: express.RequestHand
         // street and area stay free text beside it, so nothing the seller needs is lost.
         const placeId = typeof group?.deliveryPlaceId === 'string' && uuidPattern.test(group.deliveryPlaceId) ? group.deliveryPlaceId : null;
         if (fulfilment === 'seller_delivery' && !placeId) throw new CheckoutError('Choose the district you want the order delivered to.');
+        const pin = fulfilment === 'seller_delivery' ? readPin(group?.deliveryPin) : null;
+        if (pin === 'invalid') throw new CheckoutError(pinProblem);
+        const landmark = fulfilment === 'seller_delivery' ? cleanText(group?.deliveryLandmark, 200) : null;
         if (placeId) {
           const place = await client.query(`SELECT id FROM analytics.places WHERE id = $1 AND country_code = $2 AND is_active`, [placeId, market.countryCode]);
           if (!place.rowCount) throw new CheckoutError('Choose a district from the list.');
@@ -248,18 +252,18 @@ export function createOrdersRouter(pool: Pool, authenticate: express.RequestHand
             buyer_user_id, seller_id, listing_id, listing_title, quantity, total_minor, currency, country_code, status,
             reference, checkout_id, buyer_display_name, items_total_minor, delivery_fee_minor, fulfilment, delivery_option_id,
             delivery_address, contact_phone, buyer_note, payment_method, payment_status, payment_due_at,
-            delivery_place_id, delivery_line
+            delivery_place_id, delivery_line, delivery_lat, delivery_lng, delivery_landmark
           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $18,
             katondo_new_order_reference(),
             $9, $10, $11, $12, $13, $14, $15, $16, $17, $19, $20, CASE WHEN $19 = 'katondo' THEN NOW() + make_interval(mins => $21) ELSE NULL END,
-            $22, $23)
+            $22, $23, $24, $25, $26)
           RETURNING id, reference
         `, [
           userId, sellerId, items.rows[0].listing_id, title.slice(0, 200), items.rows.reduce((sum, item) => sum + item.quantity, 0),
           itemsTotal + fee, market.currency, market.countryCode, checkoutId, request.user!.displayName?.slice(0, 80) || 'Katondo buyer',
           itemsTotal, fee, fulfilment, option?.id ?? null, fulfilment === 'seller_delivery' ? address : null, phone, cleanText(group?.note, 500),
           payThroughKatondo ? 'awaiting_payment' : 'pending', payThroughKatondo ? 'katondo' : 'direct', payThroughKatondo ? 'unpaid' : 'not_applicable', paymentWindowMinutes(),
-          placeId, fulfilment === 'seller_delivery' ? address : null,
+          placeId, fulfilment === 'seller_delivery' ? address : null, pin?.lat ?? null, pin?.lng ?? null, landmark,
         ]);
         for (const item of items.rows) {
           await client.query(`
@@ -410,7 +414,7 @@ export function createOrdersRouter(pool: Pool, authenticate: express.RequestHand
       if (!order || (order.buyer_user_id !== userId && order.seller_user_id !== userId)) return void response.status(404).json({ error: 'Order not found.' });
       const role = order.buyer_user_id === userId ? 'buyer' : 'seller';
       const [detail, items, events] = await Promise.all([
-        pool.query(`SELECT ${listColumns}, o.delivery_address, o.contact_phone, o.buyer_note, o.cancel_reason, o.cancelled_by, o.completed_by, o.listing_id
+        pool.query(`SELECT ${listColumns}, o.delivery_address, o.delivery_lat, o.delivery_lng, o.delivery_landmark, o.contact_phone, o.buyer_note, o.cancel_reason, o.cancelled_by, o.completed_by, o.listing_id
           FROM orders o JOIN sellers s ON s.id = o.seller_id WHERE o.id = $1`, [order.id]),
         pool.query(`SELECT listing_id, title, unit_price_minor, quantity, line_total_minor FROM order_items WHERE order_id = $1 ORDER BY title`, [order.id]),
         pool.query(`SELECT status, actor, note, created_at FROM order_events WHERE order_id = $1 ORDER BY created_at`, [order.id]),
@@ -436,7 +440,7 @@ export function createOrdersRouter(pool: Pool, authenticate: express.RequestHand
         order: {
           ...mapListRow(row),
           listingId: row.listing_id,
-          deliveryAddress: row.delivery_address, contactPhone: row.contact_phone, note: row.buyer_note,
+          deliveryAddress: row.delivery_address, deliveryPin: row.delivery_lat === null ? null : { lat: row.delivery_lat, lng: row.delivery_lng }, deliveryLandmark: row.delivery_landmark, contactPhone: row.contact_phone, note: row.buyer_note,
           cancelReason: row.cancel_reason, cancelledBy: row.cancelled_by, completedBy: row.completed_by,
           items: items.rows.map((item) => ({ listingId: item.listing_id, title: item.title, unitPriceMinor: Number(item.unit_price_minor), quantity: item.quantity, lineTotalMinor: Number(item.line_total_minor) })),
           events: events.rows.map((event) => ({ status: event.status, actor: event.actor, note: event.note, at: event.created_at.toISOString() })),
@@ -562,6 +566,42 @@ export function createOrdersRouter(pool: Pool, authenticate: express.RequestHand
     } catch (error) {
       console.error('Delivery settings update failed', error);
       response.status(503).json({ error: 'Delivery settings couldn’t be saved. Try again.' });
+    }
+  });
+
+  /* ---------------- Seller pickup place (where goods are collected from) ---------------- */
+
+  router.get('/api/seller/pickup', authenticate, async (request: AuthenticatedRequest, response) => {
+    try {
+      const userId = await findPlatformUserId(pool, request.user!);
+      const sellerId = userId ? await sellerIdFor(userId) : undefined;
+      if (!sellerId) return void response.status(404).json({ error: 'Apply to sell first.' });
+      const row = (await pool.query(`SELECT pickup_address, pickup_phone, pickup_lat, pickup_lng, pickup_landmark FROM sellers WHERE id = $1`, [sellerId])).rows[0];
+      response.json({ pickup: { address: row.pickup_address ?? '', phone: row.pickup_phone ?? '', pin: row.pickup_lat === null ? null : { lat: row.pickup_lat, lng: row.pickup_lng }, landmark: row.pickup_landmark ?? '' } });
+    } catch (error) {
+      console.error('Pickup read failed', error);
+      response.status(503).json({ error: 'Pickup details are temporarily unavailable.' });
+    }
+  });
+
+  router.put('/api/seller/pickup', authenticate, async (request: AuthenticatedRequest, response) => {
+    const address = cleanText(request.body?.address, 500);
+    const phone = cleanText(request.body?.phone, 30);
+    const landmark = cleanText(request.body?.landmark, 200);
+    const pin = readPin(request.body?.pin);
+    if (pin === 'invalid') return void response.status(400).json({ error: pinProblem });
+    if (!address && !pin && !landmark) return void response.status(400).json({ error: 'Type where goods are collected from, or drop a pin on the map.' });
+    if (address && address.length < 5) return void response.status(400).json({ error: 'Add a little more detail to the pickup address.' });
+    try {
+      const userId = await ensurePlatformUser(pool, request.user!);
+      const sellerId = await sellerIdFor(userId);
+      if (!sellerId) return void response.status(404).json({ error: 'Apply to sell first.' });
+      await pool.query(`UPDATE sellers SET pickup_address = $2, pickup_phone = $3, pickup_lat = $4, pickup_lng = $5, pickup_landmark = $6 WHERE id = $1`,
+        [sellerId, address, phone, pin?.lat ?? null, pin?.lng ?? null, landmark]);
+      response.json({ ok: true });
+    } catch (error) {
+      console.error('Pickup update failed', error);
+      response.status(503).json({ error: 'Pickup details couldn’t be saved. Try again.' });
     }
   });
 

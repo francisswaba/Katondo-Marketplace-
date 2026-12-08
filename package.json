@@ -17,8 +17,10 @@
     "db:migrate": "npm run db:migrate --workspace @katondo/api",
     "db:migrate:deploy": "npm run db:migrate:deploy --workspace @katondo/api",
     "db:seed": "npm run db:seed --workspace @katondo/api",
-    "build": "npm run build --workspace @katondo/contracts && npm run build --workspace @katondo/api && npm run build --workspace @katondo/web && npm run build --workspace @katondo/mobile",
-    "typecheck": "npm run build --workspace @katondo/contracts && npm run typecheck --workspace @katondo/api && npm run typecheck --workspace @katondo/web && npm run typecheck --workspace @katondo/mobile"
+    "build": "npm run build --workspace @katondo/contracts && npm run build --workspace @katondo/api && npm run build --workspace @katondo/web && npm run build --workspace @katondo/delivery && npm run build --workspace @katondo/mobile",
+    "typecheck": "npm run build --workspace @katondo/contracts && npm run typecheck --workspace @katondo/api && npm run typecheck --workspace @katondo/web && npm run typecheck --workspace @katondo/delivery && npm run typecheck --workspace @katondo/mobile",
+    "dev:delivery": "npm run dev --workspace @katondo/delivery",
+    "build:delivery": "npm run build --workspace @katondo/delivery"
   },
   "engines": {
     "node": ">=24 <25"

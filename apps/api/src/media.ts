@@ -42,6 +42,16 @@ function s3() {
 }
 const bucket = () => process.env.MEDIA_S3_BUCKET!;
 
+/** Stores one private object (for example a proof-of-delivery photo). Not reachable through /media. */
+export async function putPrivateObject(key: string, body: Buffer, contentType: string) {
+  await s3().send(new PutObjectCommand({ Bucket: bucket(), Key: key, Body: body, ContentType: contentType }));
+}
+
+/** A 15-minute signed link for a private object. */
+export function privateObjectUrl(key: string) {
+  return getSignedUrl(s3(), new GetObjectCommand({ Bucket: bucket(), Key: key }), { expiresIn: 900 });
+}
+
 /** Removes files from the bucket. Never throws: a leftover file is better than a failed request. */
 export async function deleteMediaObjects(keys: Array<string | null | undefined>) {
   const objects = keys.filter((key): key is string => Boolean(key)).map((Key) => ({ Key }));

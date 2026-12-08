@@ -6,10 +6,15 @@ import { dateTime, fulfilmentLabel, money, sellerStatusLabels, statusLabels, typ
 import { useSignedInUser } from '../../../lib/useSignedInUser';
 
 type Detail = OrderSummary & {
-  listingId: string | null; deliveryAddress: string | null; contactPhone: string | null; note: string | null;
+  listingId: string | null; deliveryAddress: string | null; deliveryPin: { lat: number; lng: number } | null; deliveryLandmark: string | null; contactPhone: string | null; note: string | null;
   cancelReason: string | null; cancelledBy: string | null; completedBy: string | null;
   items: Array<{ listingId: string | null; title: string; unitPriceMinor: number; quantity: number; lineTotalMinor: number }>;
   events: Array<{ status: string; actor: string; note: string | null; at: string }>;
+};
+type Courier = { reference: string; status: string; driverName: string | null; deliveryCode: string | null };
+const courierText: Record<string, string> = {
+  unassigned: 'We’re finding a driver.', assigned: 'A driver has been chosen.', accepted: 'Your driver is on the way to collect it.',
+  picked_up: 'Your order is out for delivery.', delivered: 'Delivered.', failed: 'We couldn’t deliver. Delivery support will contact you.', cancelled: 'This delivery was cancelled.',
 };
 type Payload = { role: 'buyer' | 'seller'; actions: string[]; order: Detail };
 
@@ -31,9 +36,12 @@ export default function OrderClient({ orderId, features }: { orderId: string; fe
   const [busy, setBusy] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState('');
+  const [courier, setCourier] = useState<Courier | null>(null);
 
   const load = useCallback(() => api<Payload>(`/api/orders/${orderId}`).then(setData).catch((failure: Error) => setError(failure.message)), [api, orderId]);
   useEffect(() => { if (user) void load(); }, [user, load]);
+  // Katondo delivery is separate and may not apply to this order (or may be switched off); no delivery just means no card.
+  useEffect(() => { if (user) api<Courier>(`/api/orders/${orderId}/delivery`).then(setCourier).catch(() => setCourier(null)); }, [user, api, orderId]);
 
   if (checked && !user) return <div className="orders-empty"><h1>Order</h1><p>Sign in to see this order.</p><button className="button-primary" type="button" onClick={() => signIn(`/orders/${orderId}`)}>Sign in</button></div>;
   if (!data) return <div className="orders-empty"><h1>Order</h1><p>{error || 'Loading…'}</p></div>;
@@ -111,6 +119,15 @@ export default function OrderClient({ orderId, features }: { orderId: string; fe
         <section>
           <h2>{order.fulfilment === 'seller_delivery' ? 'Delivery' : 'Collection'}</h2>
           {order.deliveryAddress && <p className="order-address">{order.deliveryAddress}</p>}
+          {order.deliveryLandmark && <p className="order-address"><strong>Landmark:</strong> {order.deliveryLandmark}</p>}
+          {order.deliveryPin && <p><a href={`https://www.google.com/maps/search/?api=1&query=${order.deliveryPin.lat},${order.deliveryPin.lng}`} target="_blank" rel="noreferrer">Open the delivery pin in maps</a></p>}
+          {role === 'buyer' && courier && (
+            <div className="order-address" role="status">
+              <strong>{courierText[courier.status] ?? 'Delivery in progress.'}</strong>
+              {courier.driverName && courier.status !== 'cancelled' && <p>Your driver: {courier.driverName}</p>}
+              {courier.deliveryCode && <p>Give the driver this code when your order arrives: <strong style={{ letterSpacing: '4px', fontSize: '1.25em' }}>{courier.deliveryCode}</strong></p>}
+            </div>
+          )}
           {role === 'seller' && order.contactPhone && <p>Buyer’s phone: <a href={`tel:${order.contactPhone}`}>{order.contactPhone}</a></p>}
           {order.note && <p className="order-note"><strong>Note from the buyer:</strong> {order.note}</p>}
           {features.messaging && order.listingId && role === 'buyer' && <a className="button-quiet" href={`/messages?listing=${order.listingId}`}>Message {order.sellerName}</a>}

@@ -27,8 +27,9 @@ Multi-vendor marketplace (iOS, Android, web). Launch market: **Zambia** (ZMW, en
 - `apps/web` Next.js storefront + `/admin` staff workspace + `/account` settings + `/sell` onboarding.
 - `apps/api` Express API (OIDC/JWT auth boundary, roles, activity tracking, release controls).
 - `apps/mobile` Expo (iOS/Android), id `com.katondo.marketplace`. Native screens: home (`app/index.tsx`), listing (`app/listing/[id].tsx`), shop with reviews (`app/shop/[id].tsx`). Shared theme/logo/artwork/stars in `components/kit.tsx`. Browse, search, sell, account and order reviews still open the website until in-app sign-in exists.
+- `apps/delivery` Next.js driver app (`/`) and staff dispatch screen (`/dispatch`), installable on a phone; same API, own build (see Delivery partners).
 - `packages/contracts` shared TypeScript types. Must build before web/api.
-- `infra/postgres/migrations` 001–028 (latest: 027 live recording clean-up (`live_streams.recording_deleted_at`); 025 daily analytics summaries; 024 card payments: `payment_records.method`, refund status `manual`). `infra/keycloak` scaffold (not deployed).
+- `infra/postgres/migrations` 001–030 (latest: 030 map pins and landmarks; 029 delivery partners; 027 live recording clean-up (`live_streams.recording_deleted_at`); 025 daily analytics summaries; 024 card payments: `payment_records.method`, refund status `manual`). `infra/keycloak` scaffold (not deployed).
 
 ## Commands
 - `npm run typecheck`, `npm run build`
@@ -101,6 +102,20 @@ Payments through Katondo + payouts (shortlist: Lenco/BroadPay + a second license
 - `apps/api/src/traffic.ts`: per-address rate limits on `/api` (reads 600/min, changes 120/min, 429 with Retry-After; `/health` and webhooks exempt; tighter limits on the seller confirmation-code routes) and a 30-second shared cache for `/api/catalogue` and `/api/listings/:id` (the database read only; activity and searches are still recorded on every request; any successful change clears it). In memory, one API server. `trust proxy` is set to 1 for Railway.
 - Web: `/auctions`, `/auctions/[id]`, `/live`, `/live/[id]`, `/sell/live`, `/pay/[checkoutId]`, `/notifications`, `public/sw.js`; staff `AuctionsPanel`, `PaymentsPanel`. App: same screens under `apps/mobile/app/`.
 - Legal documents must be updated (processors: Lenco, Mux, Expo/Google/Apple push) before these go public.
+
+## Delivery partners (2026-12-08, migration 029)
+- `apps/api/src/delivery.ts` (`DELIVERY_ENABLED`, off): drivers (added by email by dispatch staff, linked on first sign-in, no new Entra role), delivery jobs (unassigned → assigned → accepted → picked_up → delivered, or failed/cancelled), events, buyer 6-digit delivery code (HMAC of the job id, not stored; 5 wrong tries lock it), private proof photo, cash-on-delivery and driver-pay ledgers. Picking up sets the order to `dispatched`, delivering sets it `completed`. Jobs are created by dispatch from an order reference, or automatically for confirmed `platform_delivery` orders (checkout doesn't offer that yet; don't change checkout without the owner's say-so). Tested end to end on a local database (claim race, code lock, cash and pay limits, permissions).
+- `apps/delivery`: driver app `/` (jobs, accept, pick up, deliver with code and photo, earnings and cash) and `/dispatch` (job board, assign, unlock, cancel, drivers, cash and pay). Not hosted yet; needs a second Netlify site and an Entra redirect URI (see DEPLOYMENT.md). Not yet looked at on a phone.
+- Still to build: native driver app (later), driver location, route and distance pricing.
+
+## Location pins and landmarks (2026-12-08, migration 030)
+- Optional pin (`lat`/`lng`, checked to lie inside Zambia in `apps/api/src/location.ts` and by database constraints) plus a typed landmark on `orders.delivery_*`, `sellers.pickup_*` and copied onto `delivery_jobs`. The typed address and district stay the source of truth; a pin never replaces them. Only a pin the person confirmed is stored; nothing tracks movement.
+- Checkout accepts `deliveryPin` and `deliveryLandmark` per seller (seller delivery only). `GET/PUT /api/seller/pickup` saves the seller's pickup address, phone, pin and landmark. Order detail returns `deliveryPin` and `deliveryLandmark`.
+- Web: `components/LocationPicker.tsx` (browser geolocation, MapLibre map with free OpenFreeMap tiles, tap or drag the pin, landmark box) at checkout and in `/sell/orders` ("Where goods are collected from"). Order page shows the landmark, a maps link, and (buyer) Katondo delivery status, driver first name and the delivery code.
+- App: `components/LocationField.tsx` (expo-location "Use my current location", map in a WebView with MapLibre loaded from unpkg, landmark box) at checkout and in sales settings; order screen matches the web. Needs a new EAS build (new native modules expo-location and react-native-webview). Not run on a device yet.
+- Driver and dispatch screens open the exact pin in Google Maps when there is one.
+- Privacy notice text for location and delivery drivers is in `docs/legal/PRIVACY_NOTICE.md` as version 2026-12-09. It is not binding until the owner sets `PRIVACY_NOTICE_VERSION=2026-12-09` in Railway (everyone then re-accepts).
+- Not done: typed place-name search or turning a pin into a street address (needs a geocoding provider chosen for Zambian coverage).
 
 ## Analytics capture and geography (2026-12-01, migration 022)
 - **Why**: searches were never logged and delivery addresses were free text. Both lose information permanently once trading starts, so they were fixed before launch rather than after. Full reasoning in the analytics blueprint doc.

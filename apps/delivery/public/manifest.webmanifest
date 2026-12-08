@@ -1,0 +1,9 @@
+{
+  "name": "Katondo Delivery",
+  "short_name": "Delivery",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0f1112",
+  "theme_color": "#0d7a55",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

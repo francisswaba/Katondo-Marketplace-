@@ -53,7 +53,13 @@
         }
       ],
       "expo-video",
-      "react-native-nitro-rtmp-publisher"
+      "react-native-nitro-rtmp-publisher",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Katondo uses your location, only when you tap \u201cUse my current location\u201d, so sellers and drivers can find you."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

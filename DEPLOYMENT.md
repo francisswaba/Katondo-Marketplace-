@@ -244,6 +244,19 @@ Everything below is off until its switch is set on the Railway API service. Turn
 
 **Phone app.** Push notifications on Android need Firebase Cloud Messaging credentials uploaded to the Expo project (`npx eas credentials`), and `npx eas init` writes the Expo project ID into `app.json`, which the app uses to get push tokens.
 
+## Delivery partners (migration 029, `DELIVERY_ENABLED`)
+
+A separate driver and dispatch app (`apps/delivery`, Next.js, installable on a phone) that uses the same API and database. Off until `DELIVERY_ENABLED=true` on Railway; nothing in checkout changes, and the marketplace only hands over an order.
+
+- **How it works:** dispatch staff (roles fulfilment_operator, platform_operator, administrator, super_administrator) add drivers by email at `/dispatch`, create a job from an order reference (or jobs appear by themselves for orders with fulfilment `platform_delivery` once the seller confirms them; checkout doesn't offer that option yet), and give it to a driver, or drivers on duty take open jobs themselves. The driver accepts, picks up (order becomes "dispatched"), then delivers with the buyer's 6-digit code and a photo (order becomes "completed"). Five wrong codes lock the job until staff unlock it.
+- **Delivery code:** never stored; worked out from the job id with `DELIVERY_CODE_SECRET` (falls back to `SELLER_CODE_SECRET`, then the database URL). Buyers read it from `GET /api/orders/:orderId/delivery` (the order page doesn't show it yet).
+- **Cash and pay:** cash-on-delivery amounts are tracked per driver (cash held = collected minus handed in); driver pay is tracked as earned minus paid. Recording cash received or a payment is limited to finance_operator, administrator and super_administrator.
+- **Photos:** private in the media bucket under `delivery/<job>/proof.webp`, re-encoded without GPS, shown to staff through a 15-minute link.
+- **Variables (Railway):** `DELIVERY_ENABLED`, `DELIVERY_CODE_SECRET` (set a long random value), `DELIVERY_DRIVER_SHARE_PERCENT` (default 80 of the delivery fee), `DELIVERY_PHOTO_REQUIRED` (default true), `DELIVERY_AUTO_JOBS` (default true).
+- **Hosting the app (not done yet):** create a second Netlify site from the same repo, base directory repo root, build command `npm run build:delivery`, publish `apps/delivery/.next`. Set `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_AUTH_ENABLED`, `NEXT_PUBLIC_AUTH_AUTHORITY`, `NEXT_PUBLIC_AUTH_CLIENT_ID`, `NEXT_PUBLIC_AUTH_SCOPE` as for the website. In Entra, add `https://<delivery-site>/auth/callback` as a redirect URI on the web app registration, add the site to `CORS_ORIGINS` on Railway, and the driver sign-in works with the same Entra accounts.
+- **Sellers' pickup place:** sellers save it under Sales → "Where goods are collected from" (web and app): address, phone, optional map pin and landmark. If it's missing, dispatch types it when creating a job.
+- **Pins and maps (migration 030):** no keys or variables. Web map tiles come from OpenFreeMap; the phone app loads MapLibre from unpkg inside a WebView. Both need the phone app to be rebuilt (expo-location, react-native-webview). The privacy notice 2026-12-09 describes this; set `PRIVACY_NOTICE_VERSION=2026-12-09` in Railway when you deploy it.
+
 ## Analytics capture and delivery geography
 
 Migration `022_analytics_events_places.sql`, code in `apps/api/src/analytics.ts`.

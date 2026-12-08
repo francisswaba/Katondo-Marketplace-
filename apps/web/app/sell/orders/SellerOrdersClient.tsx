@@ -3,11 +3,13 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { apiUrl } from '../../../lib/catalogue';
 import { money, openStatuses, sellerStatusLabels, type OrderSummary } from '../../../lib/orders';
+import LocationPicker, { type Pin } from '../../../components/LocationPicker';
 import { useSignedInUser } from '../../../lib/useSignedInUser';
 import { OrderList } from '../../orders/OrdersClient';
 import PayoutSettings from './PayoutSettings';
 
 type Delivery = { offers: boolean; area: string; feeMinor: number; minDays: number; maxDays: number };
+type Pickup = { address: string; phone: string; pin: Pin | null; landmark: string };
 type Summary = { currency: string; completed: number; completedMinor: number; monthCompleted: number; monthMinor: number; open: number; cancelled: number };
 
 export default function SellerOrdersClient({ payments = false }: { payments?: boolean }) {
@@ -18,13 +20,23 @@ export default function SellerOrdersClient({ payments = false }: { payments?: bo
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [summary, setSummary] = useState<Summary | null>(null);
+  const [pickup, setPickup] = useState<Pickup | null>(null);
+  const [pickupMessage, setPickupMessage] = useState('');
 
   useEffect(() => {
     if (!user) return;
     api<{ orders: OrderSummary[] }>('/api/seller/orders').then((payload) => setOrders(payload.orders)).catch((failure: Error) => setError(failure.message));
     api<{ summary: Summary | null }>('/api/seller/sales-summary').then((payload) => setSummary(payload.summary)).catch(() => setSummary(null));
     api<{ delivery: Delivery }>('/api/seller/delivery').then((payload) => { setDelivery(payload.delivery); setFee(payload.delivery.feeMinor ? String(payload.delivery.feeMinor / 100) : ''); }).catch(() => setDelivery(null));
+    api<{ pickup: Pickup }>('/api/seller/pickup').then((payload) => setPickup(payload.pickup)).catch(() => setPickup(null));
   }, [user, api]);
+
+  async function savePickup(event: FormEvent) {
+    event.preventDefault();
+    if (!pickup) return;
+    setPickupMessage('');
+    try { await api('/api/seller/pickup', { method: 'PUT', body: pickup }); setPickupMessage('Saved. Drivers and buyers collecting from you will see this place.'); } catch (failure) { setPickupMessage((failure as Error).message); }
+  }
 
   async function downloadHistory() {
     if (!user) return;
@@ -90,6 +102,17 @@ export default function SellerOrdersClient({ payments = false }: { payments?: bo
           {message && <p className="studio-message success" role="status">{message}</p>}
           {error && <p className="studio-message error" role="alert">{error}</p>}
           <button type="submit" className="button-primary">Save delivery settings</button>
+        </form>
+      )}
+      {pickup && (
+        <form className="cart-seller delivery-settings" onSubmit={savePickup}>
+          <h2>Where goods are collected from</h2>
+          <p className="summary-small">Drivers and buyers use this to find you. Add a pin if you can; typing a landmark works too.</p>
+          <label className="checkout-field">Address or area<input maxLength={500} value={pickup.address} onChange={(event) => setPickup({ ...pickup, address: event.target.value })} placeholder="Shop 4, Manda Hill Mall" /></label>
+          <label className="checkout-field">Phone for the driver<input inputMode="tel" maxLength={30} value={pickup.phone} onChange={(event) => setPickup({ ...pickup, phone: event.target.value })} placeholder="097 123 4567" /></label>
+          <LocationPicker pin={pickup.pin} landmark={pickup.landmark} onChange={(pin, landmark) => setPickup((current) => (current ? { ...current, pin, landmark } : current))} sharedWith="buyers who collect from you and drivers who collect for you" />
+          {pickupMessage && <p className="studio-message success" role="status">{pickupMessage}</p>}
+          <button type="submit" className="button-quiet">Save pickup place</button>
         </form>
       )}
     </div>

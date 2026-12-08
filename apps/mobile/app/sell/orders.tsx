@@ -4,6 +4,7 @@ import { useFocusEffect } from 'expo-router';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import type { FeatureFlags } from '@katondo/contracts';
+import LocationField, { type Pin } from '../../components/LocationField';
 import OrderList from '../../components/OrderList';
 import PayoutSettings from '../../components/PayoutSettings';
 import { fetchJson } from '../../components/kit';
@@ -13,6 +14,7 @@ import { useAuth } from '../../lib/auth';
 import { minorFromText, money, openStatuses, sellerStatusLabels, type OrderSummary } from '../../lib/orders';
 
 type Delivery = { offers: boolean; area: string; feeMinor: number; minDays: number; maxDays: number };
+type Pickup = { address: string; phone: string; pin: Pin | null; landmark: string };
 type Summary = { currency: string; completed: number; completedMinor: number; monthCompleted: number; monthMinor: number; open: number; cancelled: number };
 
 export default function SalesScreen() {
@@ -21,6 +23,8 @@ export default function SalesScreen() {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [delivery, setDelivery] = useState<Delivery | null>(null);
   const [fee, setFee] = useState('');
+  const [pickup, setPickup] = useState<Pickup | null>(null);
+  const [pickupMessage, setPickupMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -30,10 +34,18 @@ export default function SalesScreen() {
     await Promise.all([
       api<{ orders: OrderSummary[] }>('/api/seller/orders').then((payload) => setOrders(payload.orders)).catch((failure: Error) => setMessage({ tone: 'error', text: failure.message })),
       api<{ summary: Summary | null }>('/api/seller/sales-summary').then((payload) => setSummary(payload.summary)).catch(() => setSummary(null)),
+      api<{ pickup: Pickup }>('/api/seller/pickup').then((payload) => setPickup(payload.pickup)).catch(() => setPickup(null)),
       api<{ delivery: Delivery }>('/api/seller/delivery').then((payload) => { setDelivery(payload.delivery); setFee(payload.delivery.feeMinor ? String(payload.delivery.feeMinor / 100) : ''); }).catch(() => setDelivery(null)),
     ]);
   }, [api]);
   useFocusEffect(useCallback(() => { if (signedIn) { void load(); void fetchJson<FeatureFlags>('/api/features').then((flags) => setPayments(Boolean(flags?.payments))); } }, [signedIn, load]));
+
+  async function savePickup() {
+    if (!pickup) return;
+    setPickupMessage(null);
+    try { await api('/api/seller/pickup', { method: 'PUT', body: pickup }); setPickupMessage({ tone: 'success', text: 'Saved. Drivers and buyers collecting from you will see this place.' }); }
+    catch (failure) { setPickupMessage({ tone: 'error', text: (failure as Error).message }); }
+  }
 
   async function shareHistory() {
     setDownloading(true); setMessage(null);
@@ -100,6 +112,17 @@ export default function SalesScreen() {
             </>
           )}
           <Button label="Save delivery settings" kind="quiet" onPress={() => void saveDelivery()} style={{ marginTop: 16 }} />
+        </Card>
+      )}
+      {pickup && (
+        <Card style={{ marginTop: 16 }}>
+          <H2 style={{ marginTop: 0 }}>Where goods are collected from</H2>
+          <P muted small>Drivers and buyers use this to find you. Add a pin if you can; typing a landmark works too.</P>
+          <Field label="Address or area" maxLength={500} value={pickup.address} onChangeText={(address) => setPickup({ ...pickup, address })} placeholder="Shop 4, Manda Hill Mall" />
+          <Field label="Phone for the driver" keyboardType="phone-pad" maxLength={30} value={pickup.phone} onChangeText={(phone) => setPickup({ ...pickup, phone })} placeholder="097 123 4567" />
+          <LocationField pin={pickup.pin} landmark={pickup.landmark} onChange={(pin, landmark) => setPickup((current) => (current ? { ...current, pin, landmark } : current))} sharedWith="buyers who collect from you and drivers who collect for you" />
+          {pickupMessage && <Notice tone={pickupMessage.tone}>{pickupMessage.text}</Notice>}
+          <Button label="Save pickup place" kind="quiet" onPress={() => void savePickup()} style={{ marginTop: 16 }} />
         </Card>
       )}
     </Screen>

@@ -3,9 +3,10 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { apiUrl } from '../../lib/catalogue';
 import { money, type Cart } from '../../lib/orders';
+import LocationPicker, { type Pin } from '../../components/LocationPicker';
 import { useSignedInUser } from '../../lib/useSignedInUser';
 
-type Choice = { fulfilment: 'collection' | 'seller_delivery'; address: string; placeId: string; note: string };
+type Choice = { fulfilment: 'collection' | 'seller_delivery'; address: string; placeId: string; note: string; pin: Pin | null; landmark: string };
 type Place = { id: string; province: string; district: string };
 
 export default function CheckoutClient({ payments = false }: { payments?: boolean }) {
@@ -23,7 +24,7 @@ export default function CheckoutClient({ payments = false }: { payments?: boolea
     if (!user) return;
     api<Cart>('/api/cart').then((loaded) => {
       setCart(loaded);
-      setChoices(Object.fromEntries(loaded.sellers.map((seller) => [seller.sellerId, { fulfilment: 'collection', address: '', placeId: '', note: '' }])));
+      setChoices(Object.fromEntries(loaded.sellers.map((seller) => [seller.sellerId, { fulfilment: 'collection', address: '', placeId: '', note: '', pin: null, landmark: '' }])));
     }).catch((failure: Error) => setError(failure.message));
   }, [user, api]);
 
@@ -76,6 +77,8 @@ export default function CheckoutClient({ payments = false }: { payments?: boolea
             fulfilment: choices[seller.sellerId].fulfilment,
             deliveryAddress: choices[seller.sellerId].address,
             deliveryPlaceId: choices[seller.sellerId].placeId || undefined,
+            deliveryPin: choices[seller.sellerId].pin || undefined,
+            deliveryLandmark: choices[seller.sellerId].landmark || undefined,
             note: choices[seller.sellerId].note,
           })),
         },
@@ -127,6 +130,7 @@ export default function CheckoutClient({ payments = false }: { payments?: boolea
                     </select>
                   </label>
                   <label className="checkout-field">Delivery address<textarea required minLength={8} maxLength={500} rows={3} value={choice.address} onChange={(event) => choose(seller.sellerId, { address: event.target.value })} placeholder="House number, street, area and a landmark" /></label>
+                  <LocationPicker pin={choice.pin} landmark={choice.landmark} onChange={(pin, landmark) => choose(seller.sellerId, { pin, landmark })} sharedWith={`${seller.sellerName} and anyone delivering this order`} />
                 </>
               )}
               <label className="checkout-field">Note for {seller.sellerName} <small>(optional)</small><input maxLength={500} value={choice?.note ?? ''} onChange={(event) => choose(seller.sellerId, { note: event.target.value })} placeholder="For example, the best time to reach you" /></label>
