@@ -4,8 +4,12 @@ import type { Listing } from '@katondo/contracts';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { Auction } from '../../../lib/auctions';
 import { useSignedInUser } from '../../../lib/useSignedInUser';
+import BrowserBroadcast from './BrowserBroadcast';
 
-type Session = { id: string; title: string; status: 'waiting' | 'live' | 'ended'; streamKey: string | null; server: string | null; secureServer: string | null; endedReason: string | null; auctionId: string | null };
+type Session = { id: string; title: string; status: 'waiting' | 'live' | 'ended'; streamKey: string | null; server: string | null; secureServer: string | null; endedReason: string | null; auctionId: string | null; browser?: boolean; destinations?: string[] };
+type Options = { provider: string; browser: boolean; simulcast: boolean; recording: boolean };
+type Destination = { label: string; url: string; streamKey: string };
+const blankDestination = (): Destination => ({ label: '', url: '', streamKey: '' });
 
 function Copy({ label, value, secret }: { label: string; value: string; secret?: boolean }) {
   const [shown, setShown] = useState(!secret);
@@ -24,6 +28,8 @@ function Copy({ label, value, secret }: { label: string; value: string; secret?:
 export default function GoLiveClient() {
   const { user, checked, api, signIn } = useSignedInUser();
   const [session, setSession] = useState<Session | null | undefined>(undefined);
+  const [options, setOptions] = useState<Options | null>(null);
+  const [destinations, setDestinations] = useState<Destination[]>([blankDestination()]);
   const [listings, setListings] = useState<Array<Listing & { status: string }>>([]);
   const [auctions, setAuctions] = useState<Auction[]>([]);
   const [title, setTitle] = useState('');
@@ -32,7 +38,7 @@ export default function GoLiveClient() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const load = useCallback(() => api<{ session: Session | null }>('/api/seller/live').then((payload) => setSession(payload.session)).catch((failure: Error) => { setError(failure.message); setSession(null); }), [api]);
+  const load = useCallback(() => api<{ session: Session | null; options?: Options }>('/api/seller/live').then((payload) => { setSession(payload.session); if (payload.options) setOptions(payload.options); }).catch((failure: Error) => { setError(failure.message); setSession(null); }), [api]);
   useEffect(() => {
     if (!user) return undefined;
     void load();
@@ -45,7 +51,12 @@ export default function GoLiveClient() {
   async function start(event: FormEvent) {
     event.preventDefault();
     setBusy(true); setError('');
-    try { await api('/api/seller/live', { method: 'POST', body: { title, listingIds: picked, auctionId: auctionId || undefined } }); await load(); }
+    try {
+      const sendOn = options?.simulcast ? destinations.filter((item) => item.label || item.url || item.streamKey) : [];
+      const created = await api<{ failedDestinations?: string[] }>('/api/seller/live', { method: 'POST', body: { title, listingIds: picked, auctionId: auctionId || undefined, destinations: sendOn } });
+      if (created.failedDestinations?.length) setError(`Your live video is ready, but we couldn’t connect to: ${created.failedDestinations.join(', ')}. Check the address and key.`);
+      await load();
+    }
     catch (failure) { setError((failure as Error).message); } finally { setBusy(false); }
   }
   async function end() {
@@ -79,6 +90,20 @@ export default function GoLiveClient() {
                 ))}
               </fieldset>
             )}
+            {options?.simulcast && (
+              <fieldset className="golive-items">
+                <legend>Also send your video to YouTube, Facebook or TikTok (optional)</legend>
+                <p className="summary-small">Get the server address and stream key from that site’s live page. Viewers there can’t see your pinned auction or bid; they can only watch.</p>
+                {destinations.map((item, index) => (
+                  <div key={index} className="golive-destination">
+                    <label className="checkout-field">Name<input value={item.label} maxLength={40} placeholder="YouTube" onChange={(event) => setDestinations(destinations.map((entry, at) => at === index ? { ...entry, label: event.target.value } : entry))} /></label>
+                    <label className="checkout-field">Server address<input value={item.url} maxLength={500} placeholder="rtmps://…" onChange={(event) => setDestinations(destinations.map((entry, at) => at === index ? { ...entry, url: event.target.value } : entry))} /></label>
+                    <label className="checkout-field">Stream key<input type="password" autoComplete="off" value={item.streamKey} maxLength={500} onChange={(event) => setDestinations(destinations.map((entry, at) => at === index ? { ...entry, streamKey: event.target.value } : entry))} /></label>
+                  </div>
+                ))}
+                {destinations.length < 3 && <button type="button" className="text-button" onClick={() => setDestinations([...destinations, blankDestination()])}>Add another</button>}
+              </fieldset>
+            )}
             {error && <p className="studio-message error" role="alert">{error}</p>}
             <button type="submit" className="button-primary" disabled={busy}>{busy ? 'Setting up…' : 'Set up live video'}</button>
           </form>
@@ -92,6 +117,14 @@ export default function GoLiveClient() {
             <span>{session.status === 'live' ? 'Viewers can see you now.' : 'Start streaming from your app; this changes to “live” within a few seconds.'}</span>
             <a className="text-link" href={`/live/${session.id}`} target="_blank" rel="noreferrer">Open the viewer page</a>
           </div>
+          {session.browser && (
+            <>
+              <h2>Go live from this page</h2>
+              <p className="summary-small">Use this computer or phone camera, with no app.</p>
+              <BrowserBroadcast streamId={session.id} api={api} />
+            </>
+          )}
+          {session.destinations && session.destinations.length > 0 && <p className="summary-small">Also sending to: {session.destinations.join(', ')}.</p>}
           <h2>Stream from your phone</h2>
           <ol className="golive-steps">
             <li>Open the <strong>Katondo app</strong> and go to Sell → Go live. Set up your live video there, or use the one you just made.</li>

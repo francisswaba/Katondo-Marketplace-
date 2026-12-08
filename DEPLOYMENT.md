@@ -227,12 +227,17 @@ Everything below is off until its switch is set on the Railway API service. Turn
 | `PAYMENTS_COMMISSION_PERCENT` | Katondo's commission on the items' price (default 0, at most 30) |
 | `PAYMENT_WINDOW_MINUTES` | How long a buyer has to pay before the order is cancelled (default 120) |
 | `PAYOUTS_ENABLED` | `true` sends sellers their money. Until then payouts wait "on hold" and finance staff can see them |
-| `LIVE_ENABLED` | `true` turns on live video (needs the Mux keys) |
+| `LIVE_ENABLED` | `true` turns on live video (needs the keys of at least one provider below) |
+| `LIVE_PROVIDER` | Optional. `mux` (default), `cloudflare` or `livekit`: the provider used until staff choose one in /admin → Live video |
 | `RATE_LIMIT_PER_MINUTE` / `RATE_LIMIT_WRITES_PER_MINUTE` | Optional. Requests per address per minute for reads (default 600) and for changes (default 120); `RATE_LIMIT_ENABLED=false` turns the limits off. Health checks and webhooks are never limited |
 | `CACHE_SECONDS` | Optional. How long browse and listing data is reused (default 30; `0` turns it off). Any successful change clears it |
 | `SELLER_CODE_SECRET` | Secret that keys the seller confirmation-code hash (falls back to the database URL if unset) |
 | `SELLER_REVIEW_ALERT_EMAILS` | Comma-separated emails that get the in-review alerts and the daily 24-hour digest, in addition to staff reviewers |
-| `MUX_TOKEN_ID`, `MUX_TOKEN_SECRET` | Secret, from Mux → Settings → Access tokens (Mux Video: read and write) |
+| `MUX_TOKEN_ID`, `MUX_TOKEN_SECRET` | Secret, from Mux → Settings → Access tokens (Mux Video: read and write). Live streams need a card on the Mux account (the free plan refuses them) |
+| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_STREAM_TOKEN`, `CLOUDFLARE_STREAM_CODE` | Cloudflare Stream. Token (secret) needs Stream: Edit; the code is the `customer-xxxx` part of Stream playback addresses. Stream needs a paid plan or storage purchase |
+| `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | LiveKit Cloud project (URL like `wss://yourproject.livekit.cloud`; secret is the API secret). No recordings |
+
+**Live video providers (migration 031).** /admin → Live video (top administrators and administrators change it; platform operators and auditors can view) picks the provider for *new* sessions. A provider can be chosen only when its keys are set. Each session records its provider, so switching never ends an open session or loses a recording. Keys stay in Railway. Mux and Cloudflare also allow sellers to send the video on to YouTube, Facebook or TikTok (off until staff allow it in the same screen; viewers there cannot bid). Cloudflare and LiveKit let sellers go live from a web page; LiveKit viewers watch in the browser player (the phone app opens the website for them). Mux, Cloudflare and LiveKit are processors for live video: name each one in the privacy notice before it is used by real sellers.
 
 **Lenco setup.** In the Lenco dashboard set the webhook URL to `https://katondoapi-production.up.railway.app/api/payments/lenco/webhook`. Webhooks must carry Lenco's `X-Lenco-Signature` (HMAC-SHA512 keyed with the SHA-256 of the API token); the server also looks each payment up with Lenco before acting, and checks pending payments every 30 seconds. Lenco has no refund call, so refunds are sent as a transfer back to the number the buyer paid from. Keep enough money in the Lenco account for payouts and refunds.
 

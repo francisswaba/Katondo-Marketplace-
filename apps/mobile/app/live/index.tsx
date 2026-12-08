@@ -7,7 +7,7 @@ import { shortDate } from '../../lib/orders';
 
 export type LiveStream = {
   id: string; title: string; status: 'waiting' | 'live' | 'ended'; sellerId: string; sellerName: string; startedAt: string | null;
-  playbackUrl: string | null; posterUrl: string | null; isRecording: boolean; auctionId: string | null;
+  playbackUrl: string | null; posterUrl: string | null; isRecording: boolean; provider?: string; player?: 'hls' | 'livekit'; auctionId: string | null;
   listings: Array<{ id: string; title: string; priceMinor: number; currency: string; media: Array<{ type: string; url: string; thumbnailUrl?: string | null }> }>;
 };
 

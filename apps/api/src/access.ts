@@ -81,6 +81,8 @@ export function capabilitiesForRoles(roles: UserRole[]) {
     handleSupportCases: has('super_administrator', 'administrator', 'customer_support'),
     viewAuctions: has('super_administrator', 'administrator', 'customer_support', 'platform_operator', 'auditor'),
     manageAuctions: has('super_administrator', 'administrator', 'customer_support', 'platform_operator'),
+    viewLive: has('super_administrator', 'administrator', 'platform_operator', 'auditor'),
+    manageLive: has('super_administrator', 'administrator'),
     viewPayments: has('super_administrator', 'administrator', 'finance_operator', 'auditor'),
     managePayments: has('super_administrator', 'finance_operator'),
   };

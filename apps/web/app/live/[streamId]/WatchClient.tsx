@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import LiveKitPlayer from '../../../components/LiveKitPlayer';
 import LivePlayer from '../../../components/LivePlayer';
 import SaveButton from '../../../components/SaveButton';
 import { apiUrl } from '../../../lib/catalogue';
@@ -24,7 +25,9 @@ export default function WatchClient({ streamId }: { streamId: string }) {
   return (
     <div className="watch-layout">
       <div className="watch-main">
-        {stream.playbackUrl
+        {stream.player === 'livekit' && stream.status === 'live'
+          ? <LiveKitPlayer streamId={stream.id} apiUrl={apiUrl} />
+          : stream.playbackUrl
           ? <LivePlayer src={stream.playbackUrl} poster={stream.posterUrl} live={stream.status === 'live'} />
           : <div className="live-player live-waiting"><p>{stream.status === 'waiting' ? `${stream.sellerName} hasn’t started yet. This page updates by itself.` : 'This video has ended.'}</p></div>}
         <div className="watch-head">

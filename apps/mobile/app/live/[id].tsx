@@ -6,7 +6,7 @@ import AuctionBid from '../../components/AuctionBid';
 import SaveButton from '../../components/SaveButton';
 import Screen from '../../components/Screen';
 import { fetchJson, useTheme } from '../../components/kit';
-import { H1, Loading, P, go } from '../../components/ui';
+import { Button, H1, Loading, P, go } from '../../components/ui';
 import { money } from '../../lib/orders';
 import type { LiveStream } from './index';
 
@@ -36,7 +36,9 @@ export default function WatchScreen() {
 
   return (
     <Screen>
-      {stream.playbackUrl ? <Player key={stream.playbackUrl} src={stream.playbackUrl} live={stream.status === 'live'} />
+      {stream.player === 'livekit' && stream.status === 'live'
+        ? <View style={{ aspectRatio: 16 / 9, borderRadius: 12, backgroundColor: '#0b1a13', alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 }}><Text style={{ color: '#e9f2ed', textAlign: 'center' }}>{stream.sellerName} is live. Watch in your browser.</Text><Button label="Watch live" onPress={() => go(`/live/${stream.id}`)} /></View>
+        : stream.playbackUrl ? <Player key={stream.playbackUrl} src={stream.playbackUrl} live={stream.status === 'live'} />
         : <View style={{ aspectRatio: 16 / 9, borderRadius: 12, backgroundColor: '#0b1a13', alignItems: 'center', justifyContent: 'center', padding: 24 }}><Text style={{ color: '#e9f2ed', textAlign: 'center' }}>{stream.status === 'waiting' ? `${stream.sellerName} hasn’t started yet. This updates by itself.` : 'This video has ended.'}</Text></View>}
       <Text accessibilityRole="header" style={{ color: theme.ink, fontSize: 24, fontWeight: '800', letterSpacing: -0.7, marginTop: 16 }}>{stream.title}</Text>
       <P muted><Text style={{ color: theme.brand, fontWeight: '600' }} onPress={() => go(`/shop/${stream.sellerId}`)}>{stream.sellerName}</Text>{stream.status === 'ended' ? ' · recorded' : ''}</P>

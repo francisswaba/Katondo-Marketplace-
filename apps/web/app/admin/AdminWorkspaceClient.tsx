@@ -14,6 +14,7 @@ import StaffAccessPanel from './StaffAccessPanel';
 import OrdersPanel from './OrdersPanel';
 import AuctionsPanel from './AuctionsPanel';
 import PaymentsPanel from './PaymentsPanel';
+import LiveProviderPanel from './LiveProviderPanel';
 import AnalyticsPanel from './AnalyticsPanel';
 
 type Capabilities = {
@@ -35,6 +36,8 @@ type Capabilities = {
   handleSupportCases?: boolean;
   viewAuctions?: boolean;
   manageAuctions?: boolean;
+  viewLive?: boolean;
+  manageLive?: boolean;
   viewPayments?: boolean;
   managePayments?: boolean;
 };
@@ -390,6 +393,7 @@ export default function AdminWorkspaceClient() {
 
       {session.capabilities.viewSupportCases && <OrdersPanel token={user.access_token} />}
       {session.capabilities.viewAuctions && <AuctionsPanel token={user.access_token} canManage={Boolean(session.capabilities.manageAuctions)} />}
+      {session.capabilities.viewLive && <LiveProviderPanel token={user.access_token} canManage={Boolean(session.capabilities.manageLive)} />}
       {session.capabilities.viewPayments && <PaymentsPanel token={user.access_token} canManage={Boolean(session.capabilities.managePayments)} />}
       {session.capabilities.viewSupportCases && <SupportQueuePanel token={user.access_token} canHandle={Boolean(session.capabilities.handleSupportCases)} />}
 
