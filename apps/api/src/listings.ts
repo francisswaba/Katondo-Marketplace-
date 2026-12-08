@@ -23,6 +23,7 @@ import { findPlatformUserId } from './identity.js';
 import { getMarketConfiguration } from './market.js';
 import { attachMediaToListing, deleteMediaObjects } from './media.js';
 import { alertSavers } from './saved.js';
+import { remember } from './traffic.js';
 
 type Authenticate = (request: AuthenticatedRequest, response: Response, next: NextFunction) => Promise<void>;
 
@@ -185,11 +186,12 @@ export function createListingsRouter(pool: Pool, authenticate: Authenticate) {
       return;
     }
     try {
-      const result = await pool.query(`
+      // Same for every visitor, so it is reused for a few seconds. The view is still recorded below.
+      const result = await remember(`listing:${listingId}`, () => pool.query(`
         SELECT ${listingColumns}
         FROM listings l JOIN categories c ON c.id = l.category_id
         WHERE l.id = $1 AND l.country_code = $2 AND l.status = 'published'
-      `, [listingId, market.countryCode]);
+      `, [listingId, market.countryCode]));
       if (!result.rows[0]) {
         response.status(404).json({ error: 'Listing not found.' });
         return;

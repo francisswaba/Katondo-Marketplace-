@@ -35,8 +35,11 @@ import { createReviewsRouter } from './reviews.js';
 import { createMessagingRouter } from './messaging.js';
 import { createSupportRouter } from './support.js';
 import { getMarketConfiguration } from './market.js';
+import { clearCacheAfterChanges, generalLimit, remember } from './traffic.js';
 
 const app = express();
+// Railway puts one proxy in front of the API. Without this every visitor appears to have the proxy's address.
+app.set('trust proxy', 1);
 const port = Number(process.env.PORT ?? process.env.API_PORT ?? 4000);
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const market = getMarketConfiguration();
@@ -53,6 +56,8 @@ app.use(cors({
     callback(null, !origin || allowedOrigins.has(origin));
   },
 }));
+app.use('/api', generalLimit());
+app.use('/api', clearCacheAfterChanges());
 app.use(express.json({ limit: '256kb', verify: (request, _response, buffer) => { (request as express.Request & { rawBody?: string }).rawBody = buffer.toString('utf8'); } }));
 
 const issuer = process.env.AUTH_ISSUER;
@@ -341,30 +346,29 @@ app.get('/api/catalogue', optionalAuthenticate, async (request: AuthenticatedReq
   // keeps a two-word search narrower than a one-word one, the way people expect.
   const terms = normaliseSearchTerm(rawQuery).split(' ').filter(Boolean).slice(0, 5).map((word) => `%${word}%`);
   try {
-    const [categoriesResult, listingsResult] = await Promise.all([
-      pool.query('SELECT id, name, slug FROM categories ORDER BY name'),
-      pool.query(`
-        SELECT ${listingColumns}
-        FROM listings l
-        JOIN categories c ON c.id = l.category_id
-        WHERE l.country_code = $1 AND l.status = 'published' AND l.quantity > 0
-          AND ($2::text IS NULL OR l.product_type = $2)
-          AND (cardinality($3::text[]) = 0
-               OR (l.title || ' ' || l.description || ' ' || l.seller_name || ' ' || c.name) ILIKE ALL($3::text[]))
-        ORDER BY l.created_at DESC
-        LIMIT 120
-      `, [market.countryCode, productType, terms]),
-    ]);
-
-    const result: CatalogueResponse = {
-      market,
-      categories: categoriesResult.rows.map((row) => ({
-        id: row.id,
-        name: row.name,
-        slug: row.slug,
-      })),
-      listings: listingsResult.rows.map(mapListingRow),
-    };
+    // The same list for every visitor, so it is reused for a few seconds. Activity and searches below
+    // are still recorded on every request.
+    const result = await remember<CatalogueResponse>(`catalogue:${productType ?? ''}:${terms.join('|')}`, async () => {
+      const [categoriesResult, listingsResult] = await Promise.all([
+        pool.query('SELECT id, name, slug FROM categories ORDER BY name'),
+        pool.query(`
+          SELECT ${listingColumns}
+          FROM listings l
+          JOIN categories c ON c.id = l.category_id
+          WHERE l.country_code = $1 AND l.status = 'published' AND l.quantity > 0
+            AND ($2::text IS NULL OR l.product_type = $2)
+            AND (cardinality($3::text[]) = 0
+                 OR (l.title || ' ' || l.description || ' ' || l.seller_name || ' ' || c.name) ILIKE ALL($3::text[]))
+          ORDER BY l.created_at DESC
+          LIMIT 120
+        `, [market.countryCode, productType, terms]),
+      ]);
+      return {
+        market,
+        categories: categoriesResult.rows.map((row) => ({ id: row.id, name: row.name, slug: row.slug })),
+        listings: listingsResult.rows.map(mapListingRow),
+      };
+    });
 
     // Resolved once and put on the principal, so both recorders know who this is.
     // Without it a signed-in search would be recorded as anonymous, and somebody who

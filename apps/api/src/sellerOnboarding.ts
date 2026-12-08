@@ -4,6 +4,7 @@ import type { Pool } from 'pg';
 import type { AuthenticatedRequest } from './access.js';
 import { queueEmail } from './email.js';
 import { notifyUser } from './notifications.js';
+import { strictLimit } from './traffic.js';
 import { findPlatformUserId } from './identity.js';
 import { getMarketConfiguration } from './market.js';
 
@@ -177,7 +178,7 @@ export function createSellerOnboardingRouter(pool: Pool, authenticate: express.R
     return row ? { userId, ...row } : null;
   }
 
-  router.post('/api/seller/onboarding/code', authenticate, async (request: AuthenticatedRequest, response) => {
+  router.post('/api/seller/onboarding/code', strictLimit('seller-code', 20, 600_000), authenticate, async (request: AuthenticatedRequest, response) => {
     try {
       const application = await applicationFor(request);
       if (!application) return void response.status(404).json({ error: 'Start your seller application first.' });
@@ -195,7 +196,7 @@ export function createSellerOnboardingRouter(pool: Pool, authenticate: express.R
     }
   });
 
-  router.post('/api/seller/onboarding/confirm', authenticate, async (request: AuthenticatedRequest, response) => {
+  router.post('/api/seller/onboarding/confirm', strictLimit('seller-confirm', 30, 600_000), authenticate, async (request: AuthenticatedRequest, response) => {
     const code = typeof request.body?.code === 'string' ? request.body.code.replace(/\s/g, '') : '';
     if (!/^[0-9]{6}$/.test(code)) return void response.status(400).json({ error: 'Enter the 6-digit code from your email.' });
     try {

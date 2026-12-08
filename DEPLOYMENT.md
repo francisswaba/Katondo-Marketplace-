@@ -228,6 +228,8 @@ Everything below is off until its switch is set on the Railway API service. Turn
 | `PAYMENT_WINDOW_MINUTES` | How long a buyer has to pay before the order is cancelled (default 120) |
 | `PAYOUTS_ENABLED` | `true` sends sellers their money. Until then payouts wait "on hold" and finance staff can see them |
 | `LIVE_ENABLED` | `true` turns on live video (needs the Mux keys) |
+| `RATE_LIMIT_PER_MINUTE` / `RATE_LIMIT_WRITES_PER_MINUTE` | Optional. Requests per address per minute for reads (default 600) and for changes (default 120); `RATE_LIMIT_ENABLED=false` turns the limits off. Health checks and webhooks are never limited |
+| `CACHE_SECONDS` | Optional. How long browse and listing data is reused (default 30; `0` turns it off). Any successful change clears it |
 | `SELLER_CODE_SECRET` | Secret that keys the seller confirmation-code hash (falls back to the database URL if unset) |
 | `SELLER_REVIEW_ALERT_EMAILS` | Comma-separated emails that get the in-review alerts and the daily 24-hour digest, in addition to staff reviewers |
 | `MUX_TOKEN_ID`, `MUX_TOKEN_SECRET` | Secret, from Mux → Settings → Access tokens (Mux Video: read and write) |
