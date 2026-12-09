@@ -157,7 +157,6 @@ const cloudflareProvider: LiveProvider = {
       meta: { name: `katondo:${streamId}`, seller: sellerId },
       // Cloudflare turns the recording into an ordinary video a minute after the signal stops; we delete it at 7 days.
       recording: { mode: 'automatic', timeoutSeconds: 60 },
-      deleteRecordingAfterDays: 8,
     });
     if (!input?.uid || !input.rtmps?.streamKey) throw new Error('Cloudflare returned no stream key');
     const server = (input.rtmps.url ?? 'rtmps://live.cloudflare.com:443/live/').replace(/\/$/, '');
