@@ -10,7 +10,7 @@ import { dateTime, fulfilmentLabel, money, sellerStatusLabels, statusLabels, typ
 
 type Detail = OrderSummary & {
   listingId: string | null; deliveryAddress: string | null; deliveryPin: { lat: number; lng: number } | null; deliveryLandmark: string | null; contactPhone: string | null; note: string | null;
-  cancelReason: string | null; cancelledBy: string | null;
+  cancelReason: string | null; cancelledBy: string | null; handoverFeeMinor?: number;
   items: Array<{ listingId: string | null; title: string; unitPriceMinor: number; quantity: number; lineTotalMinor: number }>;
   events: Array<{ status: string; actor: string; note: string | null; at: string }>;
 };
@@ -25,6 +25,7 @@ const actionText: Record<string, { label: string; done: string }> = {
   confirm: { label: 'Confirm order', done: 'Confirmed. The buyer has been told.' },
   ready: { label: 'Mark ready to collect', done: 'Marked ready. The buyer has been told to arrange collection.' },
   dispatch: { label: 'Mark as sent', done: 'Marked as sent. The buyer has been told.' },
+  handover: { label: 'Let Katondo deliver', done: 'Handed to Katondo. A driver will collect it from you; keep it packed and ready. The buyer has been told.' },
   complete: { label: 'Mark as complete', done: 'Order complete.' },
   cancel: { label: 'Cancel order', done: 'Order cancelled. The other person has been told, and the stock is back on the listing.' },
 };
@@ -99,7 +100,7 @@ export default function OrderScreen() {
       {error ? <Notice tone="error">{error}</Notice> : null}
 
       {actions.filter((action) => action !== 'cancel' && action !== 'pay').map((action) => (
-        <Button key={action} label={action === 'complete' ? completeLabel : actionText[action].label} busy={busy} onPress={() => void act(action)} style={{ marginTop: 16 }} />
+        <Button key={action} label={action === 'complete' ? completeLabel : action === 'handover' && order.handoverFeeMinor ? `Let Katondo deliver (${money(order.handoverFeeMinor, order.currency)} fee)` : actionText[action].label} busy={busy} onPress={() => void act(action)} style={{ marginTop: 16 }} />
       ))}
       {actions.includes('cancel') && !cancelling && <Button label="Cancel order" kind="quiet" disabled={busy} onPress={() => void act('cancel')} style={{ marginTop: 8 }} />}
       {cancelling && (

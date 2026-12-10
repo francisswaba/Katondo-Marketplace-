@@ -7,7 +7,7 @@ import { useSignedInUser } from '../../../lib/useSignedInUser';
 
 type Detail = OrderSummary & {
   listingId: string | null; deliveryAddress: string | null; deliveryPin: { lat: number; lng: number } | null; deliveryLandmark: string | null; contactPhone: string | null; note: string | null;
-  cancelReason: string | null; cancelledBy: string | null; completedBy: string | null;
+  cancelReason: string | null; cancelledBy: string | null; completedBy: string | null; handoverFeeMinor?: number;
   items: Array<{ listingId: string | null; title: string; unitPriceMinor: number; quantity: number; lineTotalMinor: number }>;
   events: Array<{ status: string; actor: string; note: string | null; at: string }>;
 };
@@ -21,6 +21,7 @@ type Payload = { role: 'buyer' | 'seller'; actions: string[]; order: Detail };
 const actionText: Record<string, { label: string; done: string; primary?: boolean }> = {
   confirm: { label: 'Confirm order', done: 'Confirmed. The buyer has been told.', primary: true },
   ready: { label: 'Mark ready to collect', done: 'Marked ready. The buyer has been told to arrange collection.', primary: true },
+  handover: { label: 'Let Katondo deliver', done: 'Handed to Katondo. A driver will collect it from you; keep it packed and ready. The buyer has been told.' },
   dispatch: { label: 'Mark as sent', done: 'Marked as sent. The buyer has been told.', primary: true },
   complete: { label: 'Mark as complete', done: 'Order complete.', primary: true },
   cancel: { label: 'Cancel order', done: 'Order cancelled. The other person has been told, and the stock is back on the listing.' },
@@ -93,7 +94,7 @@ export default function OrderClient({ orderId, features }: { orderId: string; fe
         <div className="order-actions">
           {actions.includes('pay') && order.checkoutId && <a className="button-primary" href={`/pay/${order.checkoutId}`}>Pay {money(order.totalMinor, order.currency)}</a>}
           {actions.filter((action) => action !== 'cancel' && action !== 'pay').map((action) => (
-            <button key={action} type="button" className={actionText[action].primary ? 'button-primary' : 'button-quiet'} disabled={busy} onClick={() => act(action)}>{action === 'complete' ? completeLabel : actionText[action].label}</button>
+            <button key={action} type="button" className={actionText[action].primary ? 'button-primary' : 'button-quiet'} disabled={busy} onClick={() => act(action)}>{action === 'complete' ? completeLabel : action === 'handover' && order.handoverFeeMinor ? `Let Katondo deliver (${money(order.handoverFeeMinor, order.currency)} fee)` : actionText[action].label}</button>
           ))}
           {actions.includes('cancel') && !cancelling && <button type="button" className="button-quiet" disabled={busy} onClick={() => act('cancel')}>Cancel order</button>}
         </div>

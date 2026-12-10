@@ -5,6 +5,7 @@ export type Job = {
   id: string; reference: string; orderReference: string; status: string; itemSummary: string | null; currency: string; late: boolean;
   driverId: string | null; driverName: string | null; driverPhone: string | null; pickup: Place; dropoff: Place; dropoffArea: string | null;
   deliveryFeeMinor: number; driverPayMinor: number; cashToCollectMinor: number; cashCollectedMinor: number; codeLocked: boolean; hasProof: boolean; failureReason: string | null;
+  sellerFeeMinor?: number; handedOverBySeller?: boolean;
   createdAt: string; assignedAt: string | null; pickedUpAt: string | null; deliveredAt: string | null;
 };
 export type Balances = { earnedMinor: number; paidMinor: number; owedToDriverMinor: number; cashCollectedMinor: number; cashHandedInMinor: number; cashHeldMinor: number; deliveries: number };

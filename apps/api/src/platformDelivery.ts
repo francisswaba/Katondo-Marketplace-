@@ -8,3 +8,13 @@ export const platformDeliveryFeeMinor = () => {
   return Number.isInteger(fee) && fee > 0 && fee <= 100_000_000 ? fee : 0;
 };
 export const platformDeliveryOffered = () => process.env.DELIVERY_ENABLED === 'true' && platformDeliveryFeeMinor() > 0;
+
+/**
+ * "Let Katondo deliver this": the fee a seller pays to hand a confirmed order to a Katondo driver.
+ * SELLER_HANDOVER_FEE_MINOR is in ngwee (default 5000 = K50). Recorded on the job; settled with the seller by hand.
+ */
+export const sellerHandoverFeeMinor = () => {
+  const fee = Number(process.env.SELLER_HANDOVER_FEE_MINOR ?? 5000);
+  return Number.isInteger(fee) && fee > 0 && fee <= 100_000_000 ? fee : 0;
+};
+export const sellerHandoverOffered = () => process.env.DELIVERY_ENABLED === 'true' && sellerHandoverFeeMinor() > 0;

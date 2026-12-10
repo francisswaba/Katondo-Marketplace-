@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import express, { type Router } from 'express';
 import type { Pool, PoolClient } from 'pg';
 import { requireAnyRole, type AuthenticatedRequest } from './access.js';
-import { platformDeliveryFeeMinor, platformDeliveryOffered } from './platformDelivery.js';
+import { platformDeliveryFeeMinor, platformDeliveryOffered, sellerHandoverFeeMinor, sellerHandoverOffered } from './platformDelivery.js';
 import { recordActivity } from './activity.js';
 import { openAuctionFor } from './auctions.js';
 import { paymentsEnabled, paymentWindowMinutes, refundOrder } from './payments.js';
@@ -434,6 +434,8 @@ export function createOrdersRouter(pool: Pool, authenticate: express.RequestHand
         if (status === 'pending') actions.push('confirm');
         // With Katondo delivery the driver takes over once the seller confirms, so the seller has nothing more to press.
         if (status === 'confirmed' && order.fulfilment !== 'platform_delivery') actions.push(order.fulfilment === 'seller_delivery' ? 'dispatch' : 'ready');
+        // A seller who would rather not deliver can hand it to a Katondo driver for a fee.
+        if (status === 'confirmed' && order.fulfilment === 'seller_delivery' && sellerHandoverOffered()) actions.push('handover');
         // When Katondo holds the payment, only the buyer confirms they have the item.
         if (['ready_for_collection', 'dispatched'].includes(status) && !paidThroughKatondo && order.fulfilment !== 'platform_delivery') actions.push('complete');
         if (['pending', 'confirmed', 'ready_for_collection', 'dispatched'].includes(status)) actions.push('cancel');
@@ -443,7 +445,7 @@ export function createOrdersRouter(pool: Pool, authenticate: express.RequestHand
         actions,
         order: {
           ...mapListRow(row),
-          listingId: row.listing_id,
+          listingId: row.listing_id, handoverFeeMinor: actions.includes('handover') ? sellerHandoverFeeMinor() : undefined,
           deliveryAddress: row.delivery_address, deliveryPin: row.delivery_lat === null ? null : { lat: row.delivery_lat, lng: row.delivery_lng }, deliveryLandmark: row.delivery_landmark, contactPhone: row.contact_phone, note: row.buyer_note,
           cancelReason: row.cancel_reason, cancelledBy: row.cancelled_by, completedBy: row.completed_by,
           items: items.rows.map((item) => ({ listingId: item.listing_id, title: item.title, unitPriceMinor: Number(item.unit_price_minor), quantity: item.quantity, lineTotalMinor: Number(item.line_total_minor) })),

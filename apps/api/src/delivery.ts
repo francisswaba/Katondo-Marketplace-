@@ -6,6 +6,7 @@ import { requireAnyRole, type AuthenticatedRequest, type UserRole } from './acce
 import { ensurePlatformUser, findPlatformUserId } from './identity.js';
 import { mediaEnabled, privateObjectUrl, putPrivateObject } from './media.js';
 import { notifyUser } from './notifications.js';
+import { sellerHandoverFeeMinor, sellerHandoverOffered } from './platformDelivery.js';
 import { strictLimit } from './traffic.js';
 
 /**
@@ -68,7 +69,7 @@ async function addEvent(database: Database, jobId: string, status: string, actor
   await database.query(`INSERT INTO delivery_events (job_id, status, actor, actor_user_id, note) VALUES ($1, $2, $3, $4, $5)`, [jobId, status, actor, userId, note ?? null]);
 }
 
-type Overrides = { pickupName?: string | null; pickupAddress?: string | null; pickupPhone?: string | null; dropoffAddress?: string | null; dropoffPhone?: string | null; driverPayMinor?: number | null };
+type Overrides = { feeMinor?: number | null; sellerFeeMinor?: number; handedOverBySeller?: boolean; pickupName?: string | null; pickupAddress?: string | null; pickupPhone?: string | null; dropoffAddress?: string | null; dropoffPhone?: string | null; driverPayMinor?: number | null };
 export class DeliveryError extends Error { constructor(message: string, readonly status = 400) { super(message); } }
 
 /** Creates the delivery job for an order. Used by dispatch staff and by the automatic hand-over. */
@@ -85,7 +86,7 @@ export async function createJobForOrder(database: Database, orderId: string, ove
   const dropoffAddress = overrides.dropoffAddress ?? order.delivery_line ?? order.delivery_address;
   if (!pickupAddress && order.pickup_lat === null) throw new DeliveryError('Add the seller’s pickup address so the driver knows where to collect.');
   if (!dropoffAddress && order.delivery_lat === null) throw new DeliveryError('This order has no delivery address. Add the buyer’s address.');
-  const fee = Number(order.delivery_fee_minor);
+  const fee = overrides.feeMinor ?? Number(order.delivery_fee_minor);
   const pay = overrides.driverPayMinor ?? Math.round(fee * driverShare() / 100);
   const cod = order.payment_method === 'katondo' && order.payment_status === 'paid' ? 0 : Number(order.total_minor);
   for (let attempt = 0; attempt < 5; attempt += 1) {
@@ -93,12 +94,12 @@ export async function createJobForOrder(database: Database, orderId: string, ove
       const created = (await database.query(`
         INSERT INTO delivery_jobs (order_id, reference, pickup_name, pickup_address, pickup_phone, dropoff_name, dropoff_address, dropoff_phone, dropoff_place_id,
                                    item_summary, currency, delivery_fee_minor, driver_pay_minor, cod_amount_minor, created_by,
-                                   pickup_lat, pickup_lng, pickup_landmark, dropoff_lat, dropoff_lng, dropoff_landmark)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
+                                   pickup_lat, pickup_lng, pickup_landmark, dropoff_lat, dropoff_lng, dropoff_landmark, seller_fee_minor, handed_over_by_seller)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)
         ON CONFLICT (order_id) DO NOTHING RETURNING id
       `, [orderId, newReference(), overrides.pickupName ?? order.seller_name, pickupAddress, overrides.pickupPhone ?? order.pickup_phone, order.buyer_display_name,
         dropoffAddress, overrides.dropoffPhone ?? order.contact_phone, order.delivery_place_id, String(order.listing_title).slice(0, 300), String(order.currency).trim(), fee, pay, cod, createdBy,
-        order.pickup_lat, order.pickup_lng, order.pickup_landmark, order.delivery_lat, order.delivery_lng, order.delivery_landmark])).rows[0];
+        order.pickup_lat, order.pickup_lng, order.pickup_landmark, order.delivery_lat, order.delivery_lng, order.delivery_landmark, overrides.sellerFeeMinor ?? 0, overrides.handedOverBySeller ?? false])).rows[0];
       if (!created) throw new DeliveryError('This order already has a delivery job.', 409);
       await addEvent(database, created.id, 'unassigned', createdBy ? 'staff' : 'system', createdBy, createdBy ? 'Job created by dispatch.' : 'Handed over by the marketplace.');
       return created.id as string;
@@ -121,7 +122,7 @@ const iso = (value: Date | null) => (value ? value.toISOString() : null);
 function baseJob(row: JobRow) {
   return {
     id: row.id, reference: row.reference, orderReference: row.order_reference, status: row.status, itemSummary: row.item_summary, currency: String(row.currency).trim(),
-    deliveryFeeMinor: Number(row.delivery_fee_minor), driverPayMinor: Number(row.driver_pay_minor), cashToCollectMinor: Number(row.cod_amount_minor), cashCollectedMinor: Number(row.cod_collected_minor),
+    sellerFeeMinor: Number(row.seller_fee_minor ?? 0), handedOverBySeller: Boolean(row.handed_over_by_seller), deliveryFeeMinor: Number(row.delivery_fee_minor), driverPayMinor: Number(row.driver_pay_minor), cashToCollectMinor: Number(row.cod_amount_minor), cashCollectedMinor: Number(row.cod_collected_minor),
     createdAt: iso(row.created_at), assignedAt: iso(row.assigned_at), acceptedAt: iso(row.accepted_at), pickedUpAt: iso(row.picked_up_at), deliveredAt: iso(row.delivered_at), failedAt: iso(row.failed_at), failureReason: row.failure_reason,
   };
 }
@@ -411,6 +412,37 @@ export function createDeliveryRouter(pool: Pool, authenticate: express.RequestHa
       reference: row.reference, status: row.status, driverName: row.driver_name ? String(row.driver_name).split(' ')[0] : null,
       deliveryCode: showCode ? deliveryCode(row.id) : null, events: events.map((event) => ({ status: event.status, at: iso(event.created_at) })),
     });
+  });
+
+  /* ---------------- Seller hands a confirmed order to Katondo ---------------- */
+
+  router.post('/api/orders/:orderId/handover', authenticate, requireDelivery, async (request: AuthenticatedRequest, response) => {
+    const orderId = String(request.params.orderId);
+    if (!sellerHandoverOffered()) return void response.status(404).json({ error: 'Katondo delivery isn’t available right now.' });
+    if (!uuidPattern.test(orderId)) return void response.status(404).json({ error: 'Order not found.' });
+    const client = await pool.connect();
+    let buyerId: string | null = null; let reference = '';
+    try {
+      const userId = await ensurePlatformUser(client, request.user!);
+      await client.query('BEGIN');
+      const order = (await client.query(`SELECT o.id, o.status, o.fulfilment, o.reference, o.buyer_user_id, s.user_id AS seller_user_id FROM orders o JOIN sellers s ON s.id = o.seller_id WHERE o.id = $1 FOR UPDATE OF o`, [orderId])).rows[0];
+      if (!order || order.seller_user_id !== userId) { await client.query('ROLLBACK'); return void response.status(404).json({ error: 'Order not found.' }); }
+      if (order.fulfilment !== 'seller_delivery' || order.status !== 'confirmed') { await client.query('ROLLBACK'); return void response.status(409).json({ error: 'Only a confirmed order you were going to deliver yourself can be handed to Katondo.' }); }
+      const fee = sellerHandoverFeeMinor();
+      // Driver pay is the standard share of Katondo's fee, since the buyer's delivery fee stays with the seller.
+      const jobId = await createJobForOrder(client, orderId, { feeMinor: fee, sellerFeeMinor: fee, handedOverBySeller: true, driverPayMinor: Math.round(fee * driverShare() / 100) }, null);
+      await client.query(`UPDATE orders SET fulfilment = 'platform_delivery', updated_at = NOW() WHERE id = $1`, [orderId]);
+      await client.query(`INSERT INTO order_events (order_id, status, actor, actor_user_id, note) VALUES ($1, 'confirmed', 'seller', $2, $3)`, [orderId, userId, `The seller handed delivery to Katondo (fee ${(fee / 100).toFixed(2)}).`]);
+      await client.query('COMMIT');
+      buyerId = order.buyer_user_id; reference = order.reference;
+      response.json({ ok: true, jobId, feeMinor: fee });
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      if (error instanceof DeliveryError) return void response.status(error.status).json({ error: error.message });
+      console.error('Seller handover failed', (error as Error).message);
+      if (!response.headersSent) response.status(503).json({ error: 'That didn’t save. Try again.' });
+    } finally { client.release(); }
+    if (buyerId) void notifyUser(pool, { userId: buyerId, kind: 'delivery_handover', title: 'A Katondo driver will deliver your order', body: `${reference}: the seller asked Katondo to deliver it. You’ll get a code to give the driver.`, url: '/orders' });
   });
 
   /* ---------------- Dispatch (staff) ---------------- */

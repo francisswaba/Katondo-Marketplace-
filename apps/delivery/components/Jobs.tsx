@@ -154,6 +154,7 @@ export function JobPanel({ api, act, version, id, onClose, canChange }: { api: A
           <div className="place"><b>Pickup</b><span>{job.pickup.name}</span><span>{job.pickup.address ?? 'Pin only'}</span>{job.pickup.phone && <a href={`tel:${job.pickup.phone}`}>{job.pickup.phone}</a>}</div>
           <div className="place"><b>Delivery</b><span>{job.dropoff.address ?? 'Pin only'}{job.dropoffArea ? ` (${job.dropoffArea})` : ''}</span>{job.dropoff.landmark && <span>Landmark: {job.dropoff.landmark}</span>}{job.dropoff.phone && <a href={`tel:${job.dropoff.phone}`}>{job.dropoff.phone}</a>}</div>
           <div className="place"><b>Driver</b><span>{job.driverName ?? 'Not given to a driver yet'}</span>{job.driverPhone && <a href={`tel:${job.driverPhone}`}>{job.driverPhone}</a>}</div>
+          {job.handedOverBySeller && <div className="place"><b>Handed over by the seller</b><span>Seller owes Katondo {money(job.sellerFeeMinor ?? 0, job.currency)}. Deduct it when paying the seller for this order.</span></div>}
           <div className="place"><b>Money</b><span>Fee {money(job.deliveryFeeMinor, job.currency)} · Driver {money(job.driverPayMinor, job.currency)}{job.cashToCollectMinor > 0 ? ` · Cash to collect ${money(job.cashToCollectMinor, job.currency)} (collected ${money(job.cashCollectedMinor, job.currency)})` : ''}</span></div>
           {canChange && (
             <div className="stack">
