@@ -25,7 +25,12 @@ export default function DispatchPage() {
 
   const loadSummary = useCallback(async () => {
     try { setSummary(await api<Summary>('/api/admin/delivery/summary')); setError(''); } catch (failure) {
-      if ((failure as Error & { status?: number }).status === 403) setDenied(true); else setError((failure as Error).message);
+      if ((failure as Error & { status?: number }).status === 403) {
+        // A driver who signed in here belongs on the driver screen.
+        const driver = await api('/api/driver/me').then(() => true).catch(() => false);
+        if (driver) { window.location.replace('/'); return; }
+        setDenied(true);
+      } else setError((failure as Error).message);
     }
   }, [api]);
   useEffect(() => {

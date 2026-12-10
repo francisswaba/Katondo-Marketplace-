@@ -49,7 +49,12 @@ export default function DriverApp() {
       setMe(mine); setJobs(list); setError('');
     } catch (failure) {
       const problem = failure as Error & { status?: number };
-      if (problem.status === 403 || problem.status === 404) setBlocked(problem.message); else setError(problem.message);
+      if (problem.status === 403 || problem.status === 404) {
+        // Dispatch staff who signed in here belong on the dispatch screen.
+        const staff = await api('/api/admin/delivery/me').then(() => true).catch(() => false);
+        if (staff) { window.location.replace('/dispatch'); return; }
+        setBlocked(problem.message);
+      } else setError(problem.message);
     }
   }, [api]);
 

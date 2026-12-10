@@ -5,6 +5,7 @@ import BrandMark from '../../../components/BrandMark';
 import ThemeToggle from '../../../components/ThemeToggle';
 import { useEffect, useState } from 'react';
 import { getUserManager, safeReturnPath } from '../../../lib/oidc';
+import { landingFor } from '../../../lib/landing';
 
 export default function AuthCallbackPage() {
   const [error, setError] = useState('');
@@ -17,11 +18,13 @@ export default function AuthCallbackPage() {
     }
 
     manager.signinRedirectCallback()
-      .then((user) => {
+      .then(async (user) => {
         const requestedPath = user.state && typeof user.state === 'object' && 'returnTo' in user.state
           ? (user.state as { returnTo?: unknown }).returnTo
           : null;
-        window.location.replace(safeReturnPath(requestedPath));
+        const path = safeReturnPath(requestedPath);
+        // No particular page in mind: send staff, sellers and buyers to their own starting page.
+        window.location.replace(path === '/' ? await landingFor(user.access_token) : path);
       })
       .catch(() => {
         // The provider reports cancellations and failures in the address, e.g. ?error=access_denied.
