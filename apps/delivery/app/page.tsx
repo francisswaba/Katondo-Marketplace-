@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type ChangeEvent } from 'react';
 import { money, statusLabel, when } from '../lib/format';
 import { useSignedInUser } from '../lib/useSignedInUser';
+import { PolicyGate } from '../components/PolicyGate';
 
 type Place = { name: string | null; address: string | null; phone: string | null; landmark: string | null; pin: { lat: number; lng: number } | null };
 type Job = {
@@ -76,10 +77,11 @@ export default function DriverApp() {
       </main>
     );
   }
-  if (blocked) return <main className="center-screen"><h1>Not a driver account</h1><p className="muted">{blocked}</p><button className="button" type="button" onClick={signOut}>Sign out</button></main>;
+  if (blocked) return <><PolicyGate api={api} signOut={signOut} /><main className="center-screen"><h1>Not a driver account</h1><p className="muted">{blocked}</p><button className="button" type="button" onClick={signOut}>Sign out</button></main></>;
 
   return (
     <>
+      <PolicyGate api={api} signOut={signOut} />
       <header className="topbar">
         <div className="topbar-in">
           <strong>Delivery</strong>

@@ -52,8 +52,8 @@ h1 em,.seller-intro h1 em{font-style:normal;color:inherit;letter-spacing:inherit
 .policy-gate-card{width:min(460px,100%);display:grid;gap:16.0px;padding:32.0px;border-radius:var(--r);background:var(--surface);border:1px solid var(--line);color:var(--ink)}
 .policy-gate-card h2{margin:0;font:700 26px/1.1 var(--display);letter-spacing:-.02em}
 .policy-gate-card p{margin:0;color:var(--muted);line-height:1.55}
-.policy-check{display:flex;gap:8px;align-items:flex-start;font-weight:600;line-height:1.45}
-.policy-check input{width:18px;height:18px;margin:2.0px 0 0;accent-color:var(--malachite);flex:none}
+.policy-gate-card .policy-check{display:flex;flex-direction:row;gap:12px;align-items:flex-start;font-weight:600;line-height:1.45}
+.policy-gate-card .policy-check input{width:24px;height:24px;margin:2.0px 0 0;accent-color:var(--malachite);flex:none}
 .policy-check a,.policy-small a{color:var(--malachite);font-weight:650}
 .policy-actions{display:flex;align-items:center;gap:16.0px;margin-top:4px}
 .policy-actions .button-primary[disabled]{opacity:.5;cursor:not-allowed}

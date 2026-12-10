@@ -130,3 +130,10 @@ th { color: var(--muted); font-weight: 600; }
   .panel { top: auto; width: 100%; max-height: 88dvh; border-left: 0; border-top: 1px solid var(--line); border-radius: var(--r) var(--r) 0 0; }
   .toolbar { flex-wrap: wrap; }
 }
+
+/* Age and terms screen */
+.gate { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, .55); }
+.gate-card { width: min(460px, 100%); display: grid; gap: 16px; padding: 24px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--line); }
+.gate-card h2 { margin: 0; }
+.check { display: flex; flex-direction: row; gap: 12px; align-items: flex-start; font-weight: 600; cursor: pointer; }
+.check input { width: 24px; height: 24px; flex: none; margin: 0; accent-color: var(--brand); }
