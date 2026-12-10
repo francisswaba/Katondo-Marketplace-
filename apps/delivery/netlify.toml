@@ -1,0 +1,15 @@
+# Settings for the driver and dispatch site (katondo-delivery on Netlify).
+# That site's base directory is apps/delivery, so this file is used instead of the repository's root netlify.toml.
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "24"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    X-Frame-Options = "DENY"
