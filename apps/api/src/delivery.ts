@@ -167,6 +167,35 @@ async function balances(database: Database, driverId: string) {
   return { earnedMinor: earned, paidMinor: paid, owedToDriverMinor: earned - paid, cashCollectedMinor: collected, cashHandedInMinor: handed, cashHeldMinor: collected - handed, deliveries: Number(row.deliveries) };
 }
 
+/** Balances for many drivers in one query, so a page of drivers costs one round trip, not one each. */
+async function balancesFor(database: Database, driverIds: string[]) {
+  const result = new Map<string, Awaited<ReturnType<typeof balances>>>();
+  const zero = { earnedMinor: 0, paidMinor: 0, owedToDriverMinor: 0, cashCollectedMinor: 0, cashHandedInMinor: 0, cashHeldMinor: 0, deliveries: 0 };
+  for (const id of driverIds) result.set(id, { ...zero });
+  if (driverIds.length === 0) return result;
+  const rows = (await database.query(`
+    SELECT d.id,
+      COALESCE(j.earned, 0)::bigint AS earned, COALESCE(j.collected, 0)::bigint AS collected, COALESCE(j.deliveries, 0)::int AS deliveries,
+      COALESCE((SELECT SUM(amount_minor) FROM delivery_driver_payments WHERE driver_id = d.id), 0)::bigint AS paid,
+      COALESCE((SELECT SUM(amount_minor) FROM delivery_cash_handovers WHERE driver_id = d.id), 0)::bigint AS handed
+    FROM drivers d
+    LEFT JOIN (SELECT driver_id, SUM(driver_pay_minor) AS earned, SUM(cod_collected_minor) AS collected, COUNT(*) AS deliveries
+               FROM delivery_jobs WHERE status = 'delivered' AND driver_id = ANY($1::uuid[]) GROUP BY driver_id) j ON j.driver_id = d.id
+    WHERE d.id = ANY($1::uuid[])
+  `, [driverIds])).rows;
+  for (const row of rows) {
+    const earned = Number(row.earned); const paid = Number(row.paid); const collected = Number(row.collected); const handed = Number(row.handed);
+    result.set(row.id, { earnedMinor: earned, paidMinor: paid, owedToDriverMinor: earned - paid, cashCollectedMinor: collected, cashHandedInMinor: handed, cashHeldMinor: collected - handed, deliveries: Number(row.deliveries) });
+  }
+  return result;
+}
+
+const pageNumber = (value: unknown, fallback: number, max: number) => {
+  const number = Math.floor(Number(value));
+  return Number.isFinite(number) && number >= 1 ? Math.min(number, max) : fallback;
+};
+const likePattern = (text: string) => `%${text.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
+
 export function createDeliveryRouter(pool: Pool, authenticate: express.RequestHandler): Router {
   const router = express.Router();
   const requireDelivery = (_request: express.Request, response: Response, next: NextFunction) => {
@@ -390,12 +419,69 @@ export function createDeliveryRouter(pool: Pool, authenticate: express.RequestHa
   const staffDispatch = [authenticate, requireDelivery, requireAnyRole(dispatchRoles)];
   const staffMoney = [authenticate, requireDelivery, requireAnyRole(moneyRoles)];
 
+  /** The numbers and the short "needs attention" list for the dispatch overview. Never returns a full list. */
+  router.get('/api/admin/delivery/summary', ...staffView, async (_request, response) => {
+    const [counts, today, week, drivers, money, attention] = await Promise.all([
+      pool.query(`SELECT status, COUNT(*)::int AS count FROM delivery_jobs GROUP BY status`),
+      pool.query(`SELECT COUNT(*) FILTER (WHERE status = 'delivered' AND delivered_at >= date_trunc('day', NOW() AT TIME ZONE 'Africa/Lusaka') AT TIME ZONE 'Africa/Lusaka')::int AS delivered,
+                         COUNT(*) FILTER (WHERE status = 'failed' AND failed_at >= date_trunc('day', NOW() AT TIME ZONE 'Africa/Lusaka') AT TIME ZONE 'Africa/Lusaka')::int AS failed,
+                         COUNT(*) FILTER (WHERE created_at >= date_trunc('day', NOW() AT TIME ZONE 'Africa/Lusaka') AT TIME ZONE 'Africa/Lusaka')::int AS created
+                  FROM delivery_jobs WHERE created_at >= NOW() - INTERVAL '2 days' OR delivered_at >= NOW() - INTERVAL '2 days' OR failed_at >= NOW() - INTERVAL '2 days'`),
+      pool.query(`SELECT to_char(day, 'YYYY-MM-DD') AS day, COALESCE(c.delivered, 0)::int AS delivered, COALESCE(c.failed, 0)::int AS failed
+                  FROM generate_series((NOW() AT TIME ZONE 'Africa/Lusaka')::date - 6, (NOW() AT TIME ZONE 'Africa/Lusaka')::date, '1 day') AS day
+                  LEFT JOIN (SELECT (COALESCE(delivered_at, failed_at) AT TIME ZONE 'Africa/Lusaka')::date AS d,
+                                    COUNT(*) FILTER (WHERE status = 'delivered') AS delivered, COUNT(*) FILTER (WHERE status = 'failed') AS failed
+                             FROM delivery_jobs WHERE status IN ('delivered', 'failed') AND COALESCE(delivered_at, failed_at) >= NOW() - INTERVAL '8 days' GROUP BY 1) c ON c.d = day
+                  ORDER BY day`),
+      pool.query(`SELECT COUNT(*) FILTER (WHERE status = 'active')::int AS active, COUNT(*) FILTER (WHERE status = 'active' AND on_duty)::int AS on_duty,
+                         COUNT(*) FILTER (WHERE status = 'suspended')::int AS suspended FROM drivers WHERE status <> 'removed'`),
+      pool.query(`SELECT
+        COALESCE((SELECT SUM(cod_collected_minor) FROM delivery_jobs WHERE status = 'delivered'), 0)::bigint - COALESCE((SELECT SUM(amount_minor) FROM delivery_cash_handovers), 0)::bigint AS cash_held,
+        COALESCE((SELECT SUM(driver_pay_minor) FROM delivery_jobs WHERE status = 'delivered'), 0)::bigint - COALESCE((SELECT SUM(amount_minor) FROM delivery_driver_payments), 0)::bigint AS owed`),
+      pool.query(`${jobSelect} WHERE j.status IN ('unassigned', 'assigned', 'picked_up', 'accepted', 'failed')
+                    AND (j.code_locked_at IS NOT NULL
+                      OR (j.status = 'unassigned' AND j.created_at < NOW() - INTERVAL '30 minutes')
+                      OR (j.status = 'assigned' AND j.assigned_at < NOW() - INTERVAL '30 minutes')
+                      OR (j.status = 'picked_up' AND j.picked_up_at < NOW() - INTERVAL '4 hours')
+                      OR (j.status = 'failed' AND j.failed_at > NOW() - INTERVAL '3 days'))
+                  ORDER BY (j.code_locked_at IS NOT NULL) DESC, j.created_at ASC LIMIT 8`),
+    ]);
+    const byStatus: Record<string, number> = Object.fromEntries(counts.rows.map((row) => [row.status, row.count]));
+    const attentionTotal = (await pool.query(`SELECT COUNT(*)::int AS n FROM delivery_jobs j WHERE j.status IN ('unassigned', 'assigned', 'picked_up', 'accepted', 'failed')
+                    AND (j.code_locked_at IS NOT NULL OR (j.status = 'unassigned' AND j.created_at < NOW() - INTERVAL '30 minutes') OR (j.status = 'assigned' AND j.assigned_at < NOW() - INTERVAL '30 minutes')
+                      OR (j.status = 'picked_up' AND j.picked_up_at < NOW() - INTERVAL '4 hours') OR (j.status = 'failed' AND j.failed_at > NOW() - INTERVAL '3 days'))`)).rows[0].n;
+    response.json({
+      counts: byStatus,
+      today: { created: today.rows[0]?.created ?? 0, delivered: today.rows[0]?.delivered ?? 0, failed: today.rows[0]?.failed ?? 0 },
+      week: week.rows,
+      drivers: { active: drivers.rows[0].active, onDuty: drivers.rows[0].on_duty, suspended: drivers.rows[0].suspended },
+      cashHeldMinor: Number(money.rows[0].cash_held), owedToDriversMinor: Number(money.rows[0].owed),
+      attention: { total: attentionTotal, jobs: attention.rows.map(staffJob) },
+    });
+  });
+
+  /**
+   * One page of jobs. status: open | done | all | one status. q searches reference, order reference, item, driver name.
+   * attention=1 narrows to jobs that need someone. page/pageSize (max 50). Counts are for the whole table, not the page.
+   */
   router.get('/api/admin/delivery/jobs', ...staffView, async (request, response) => {
     const filter = String(request.query.status ?? 'open');
-    const statuses = filter === 'open' ? openJobStatuses : filter === 'done' ? ['delivered', 'failed', 'cancelled'] : openJobStatuses.concat(['delivered', 'failed', 'cancelled']).includes(filter) ? [filter] : openJobStatuses;
-    const rows = (await pool.query(`${jobSelect} WHERE j.status = ANY($1::text[]) ORDER BY j.created_at DESC LIMIT 100`, [statuses])).rows;
+    const everyStatus = openJobStatuses.concat(['delivered', 'failed', 'cancelled']);
+    const statuses = filter === 'open' ? openJobStatuses : filter === 'done' ? ['delivered', 'failed', 'cancelled'] : filter === 'all' ? everyStatus : everyStatus.includes(filter) ? [filter] : openJobStatuses;
+    const pageSize = pageNumber(request.query.pageSize, 25, 50);
+    const page = pageNumber(request.query.page, 1, 10_000);
+    const where = ['j.status = ANY($1::text[])']; const values: unknown[] = [statuses];
+    const search = typeof request.query.q === 'string' ? request.query.q.trim().slice(0, 80) : '';
+    if (search) { values.push(likePattern(search)); where.push(`(j.reference ILIKE $${values.length} OR o.reference ILIKE $${values.length} OR j.item_summary ILIKE $${values.length} OR d.full_name ILIKE $${values.length} OR j.dropoff_address ILIKE $${values.length})`); }
+    const driverId = String(request.query.driverId ?? '');
+    if (driverId === 'none') where.push('j.driver_id IS NULL');
+    else if (uuidPattern.test(driverId)) { values.push(driverId); where.push(`j.driver_id = $${values.length}`); }
+    if (request.query.attention === '1') where.push(`(j.code_locked_at IS NOT NULL OR (j.status = 'unassigned' AND j.created_at < NOW() - INTERVAL '30 minutes') OR (j.status = 'assigned' AND j.assigned_at < NOW() - INTERVAL '30 minutes') OR (j.status = 'picked_up' AND j.picked_up_at < NOW() - INTERVAL '4 hours') OR j.status = 'failed')`);
+    const from = `FROM delivery_jobs j JOIN orders o ON o.id = j.order_id LEFT JOIN drivers d ON d.id = j.driver_id`;
+    const total = (await pool.query(`SELECT COUNT(*)::int AS n ${from} WHERE ${where.join(' AND ')}`, values)).rows[0].n as number;
+    const rows = (await pool.query(`${jobSelect} WHERE ${where.join(' AND ')} ORDER BY ${filter === 'open' ? 'j.created_at ASC' : 'j.created_at DESC'} LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`, values)).rows;
     const counts = (await pool.query(`SELECT status, COUNT(*)::int AS count FROM delivery_jobs GROUP BY status`)).rows;
-    response.json({ jobs: rows.map(staffJob), counts: Object.fromEntries(counts.map((row) => [row.status, row.count])) });
+    response.json({ jobs: rows.map(staffJob), counts: Object.fromEntries(counts.map((row) => [row.status, row.count])), total, page, pageSize });
   });
 
   router.get('/api/admin/delivery/jobs/:jobId', ...staffView, async (request, response) => {
@@ -477,16 +563,41 @@ export function createDeliveryRouter(pool: Pool, authenticate: express.RequestHa
     router.post(`/api/admin/delivery/jobs/:jobId/${action}`, ...staffDispatch, (request: AuthenticatedRequest, response) => void staffStep(request, response, action));
   }
 
-  router.get('/api/admin/delivery/drivers', ...staffView, async (_request, response) => {
+  /** One page of drivers. q searches name, phone, email, plate. filter: all | on_duty | suspended | owed | cash. */
+  router.get('/api/admin/delivery/drivers', ...staffView, async (request, response) => {
+    const pageSize = pageNumber(request.query.pageSize, 25, 50);
+    const page = pageNumber(request.query.page, 1, 10_000);
+    const filter = String(request.query.filter ?? 'all');
+    const where = [`d.status <> 'removed'`]; const values: unknown[] = [];
+    const search = typeof request.query.q === 'string' ? request.query.q.trim().slice(0, 80) : '';
+    if (search) { values.push(likePattern(search)); where.push(`(d.full_name ILIKE $1 OR d.phone ILIKE $1 OR d.email ILIKE $1 OR d.plate ILIKE $1)`); }
+    if (filter === 'on_duty') where.push(`d.status = 'active' AND d.on_duty`);
+    else if (filter === 'off_duty') where.push(`d.status = 'active' AND NOT d.on_duty`);
+    else if (filter === 'suspended') where.push(`d.status = 'suspended'`);
+    else if (filter === 'owed') where.push(`COALESCE((SELECT SUM(driver_pay_minor) FROM delivery_jobs WHERE driver_id = d.id AND status = 'delivered'), 0) > COALESCE((SELECT SUM(amount_minor) FROM delivery_driver_payments WHERE driver_id = d.id), 0)`);
+    else if (filter === 'cash') where.push(`COALESCE((SELECT SUM(cod_collected_minor) FROM delivery_jobs WHERE driver_id = d.id AND status = 'delivered'), 0) > COALESCE((SELECT SUM(amount_minor) FROM delivery_cash_handovers WHERE driver_id = d.id), 0)`);
+    const total = (await pool.query(`SELECT COUNT(*)::int AS n FROM drivers d WHERE ${where.join(' AND ')}`, values)).rows[0].n as number;
     const rows = (await pool.query(`
       SELECT d.*, (SELECT COUNT(*) FROM delivery_jobs j WHERE j.driver_id = d.id AND j.status IN ('assigned', 'accepted', 'picked_up'))::int AS active_jobs
-      FROM drivers d WHERE d.status <> 'removed' ORDER BY d.on_duty DESC, d.full_name LIMIT 200
-    `)).rows;
-    const drivers = [];
-    for (const row of rows) {
-      drivers.push({ id: row.id, name: row.full_name, email: row.email, phone: row.phone, vehicle: row.vehicle_type, plate: row.plate, status: row.status, onDuty: row.on_duty, signedIn: Boolean(row.user_id), activeJobs: row.active_jobs, balances: await balances(pool, row.id) });
-    }
-    response.json({ drivers });
+      FROM drivers d WHERE ${where.join(' AND ')} ORDER BY d.on_duty DESC, d.full_name, d.id LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}
+    `, values)).rows;
+    const money = await balancesFor(pool, rows.map((row) => row.id));
+    response.json({
+      total, page, pageSize,
+      drivers: rows.map((row) => ({ id: row.id, name: row.full_name, email: row.email, phone: row.phone, vehicle: row.vehicle_type, plate: row.plate, status: row.status, onDuty: row.on_duty, signedIn: Boolean(row.user_id), activeJobs: row.active_jobs, balances: money.get(row.id) })),
+    });
+  });
+
+  /** A short list for the "give to a driver" picker: active drivers matching what was typed, on duty and least busy first. */
+  router.get('/api/admin/delivery/drivers/pick', ...staffView, async (request, response) => {
+    const search = typeof request.query.q === 'string' ? request.query.q.trim().slice(0, 80) : '';
+    const values: unknown[] = []; let match = '';
+    if (search) { values.push(likePattern(search)); match = `AND (d.full_name ILIKE $1 OR d.phone ILIKE $1 OR d.plate ILIKE $1)`; }
+    const rows = (await pool.query(`
+      SELECT d.id, d.full_name, d.phone, d.vehicle_type, d.on_duty, (SELECT COUNT(*) FROM delivery_jobs j WHERE j.driver_id = d.id AND j.status IN ('assigned', 'accepted', 'picked_up'))::int AS active_jobs
+      FROM drivers d WHERE d.status = 'active' ${match} ORDER BY d.on_duty DESC, active_jobs ASC, d.full_name LIMIT 8
+    `, values)).rows;
+    response.json({ drivers: rows.map((row) => ({ id: row.id, name: row.full_name, phone: row.phone, vehicle: row.vehicle_type, onDuty: row.on_duty, activeJobs: row.active_jobs })) });
   });
 
   router.post('/api/admin/delivery/drivers', ...staffDispatch, async (request: AuthenticatedRequest, response) => {
