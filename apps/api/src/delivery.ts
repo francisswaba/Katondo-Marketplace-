@@ -662,7 +662,7 @@ export function createDeliveryRouter(pool: Pool, authenticate: express.RequestHa
   return router;
 }
 
-/** Hands confirmed "platform_delivery" orders over to dispatch as jobs. Inert until checkout offers that option. */
+/** Hands confirmed "platform_delivery" orders over to dispatch as jobs. Checkout offers it as "Deliver item(s) to me". */
 const retryAfter = new Map<string, number>();
 
 export async function createAutomaticJobs(pool: Pool) {
@@ -674,8 +674,8 @@ export async function createAutomaticJobs(pool: Pool) {
   for (const order of orders) {
     if ((retryAfter.get(order.id) ?? 0) > Date.now()) continue;
     await createJobForOrder(pool, order.id, {}, null).catch((error) => {
-      // A missing pickup address is the usual reason; dispatch can add it by hand. Try again in an hour, quietly.
-      retryAfter.set(order.id, Date.now() + 3_600_000);
+      // A missing pickup address is the usual reason; dispatch can add it by hand. Try again in ten minutes, quietly.
+      retryAfter.set(order.id, Date.now() + 600_000);
       if (!(error instanceof DeliveryError)) console.error('Automatic delivery job failed', (error as Error).message);
     });
   }

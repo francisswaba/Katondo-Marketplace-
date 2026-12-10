@@ -10,7 +10,7 @@ import { Button, Card, Check, Choice, Empty, Field, H1, H2, Loading, Notice, P, 
 import { useAuth } from '../lib/auth';
 import { money, type Cart } from '../lib/orders';
 
-type Pick = { fulfilment: 'collection' | 'seller_delivery'; address: string; placeId: string; note: string; pin: Pin | null; landmark: string };
+type Pick = { fulfilment: 'collection' | 'seller_delivery' | 'platform_delivery'; address: string; placeId: string; note: string; pin: Pin | null; landmark: string };
 
 export default function CheckoutScreen() {
   const { theme } = useTheme();
@@ -38,6 +38,7 @@ export default function CheckoutScreen() {
     for (const seller of cart?.sellers ?? []) {
       items += seller.items.reduce((sum, item) => sum + item.priceMinor * item.quantity, 0);
       if (picks[seller.sellerId]?.fulfilment === 'seller_delivery' && seller.delivery) delivery += seller.delivery.feeMinor;
+      if (picks[seller.sellerId]?.fulfilment === 'platform_delivery' && cart?.platformDelivery) delivery += cart.platformDelivery.feeMinor;
     }
     return { items, delivery };
   }, [cart, picks]);
@@ -87,7 +88,12 @@ export default function CheckoutScreen() {
                 title={`The seller delivers, ${money(seller.delivery.feeMinor, cart.currency)}`}
                 detail={`To ${seller.delivery.area}, usually in ${seller.delivery.minDays === seller.delivery.maxDays ? seller.delivery.minDays : `${seller.delivery.minDays}–${seller.delivery.maxDays}`} days.`} />
             )}
-            {pick?.fulfilment === 'seller_delivery' && (
+            {cart.platformDelivery && (
+              <Choice selected={pick?.fulfilment === 'platform_delivery'} onPress={() => choose(seller.sellerId, { fulfilment: 'platform_delivery' })}
+                title={`Deliver item(s) to me, ${money(cart.platformDelivery.feeMinor, cart.currency)}`}
+                detail="A Katondo driver collects from the seller and brings it to you. You get a 6-digit code to give the driver when it arrives." />
+            )}
+            {(pick?.fulfilment === 'seller_delivery' || pick?.fulfilment === 'platform_delivery') && (
               <>
                 <DistrictPicker value={pick.placeId} onChange={(placeId) => choose(seller.sellerId, { placeId })} />
                 <Field label="Delivery address" multiline maxLength={500} value={pick.address} onChangeText={(address) => choose(seller.sellerId, { address })} placeholder="House number, street, area and a landmark" />
@@ -95,7 +101,7 @@ export default function CheckoutScreen() {
               </>
             )}
             <Field label={`Note for ${seller.sellerName} (optional)`} maxLength={500} value={pick?.note ?? ''} onChangeText={(note) => choose(seller.sellerId, { note })} placeholder="For example, the best time to reach you" />
-            <P style={{ marginTop: 16, fontWeight: '700' }}>Order total: {money(subtotal + (pick?.fulfilment === 'seller_delivery' && seller.delivery ? seller.delivery.feeMinor : 0), cart.currency)}</P>
+            <P style={{ marginTop: 16, fontWeight: '700' }}>Order total: {money(subtotal + (pick?.fulfilment === 'seller_delivery' && seller.delivery ? seller.delivery.feeMinor : pick?.fulfilment === 'platform_delivery' && cart.platformDelivery ? cart.platformDelivery.feeMinor : 0), cart.currency)}</P>
           </Card>
         );
       })}

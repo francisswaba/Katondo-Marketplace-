@@ -2,7 +2,7 @@
 
 export type CartItem = { listingId: string; title: string; priceMinor: number; currency: string; quantity: number; available: number; problem: string | null; productType: string; imageUrl: string | null };
 export type CartSeller = { sellerId: string; sellerName: string; delivery: { id: string; area: string; feeMinor: number; minDays: number; maxDays: number } | null; items: CartItem[] };
-export type Cart = { currency: string; sellers: CartSeller[] };
+export type Cart = { currency: string; platformDelivery?: { feeMinor: number } | null; sellers: CartSeller[] };
 
 export type OrderSummary = {
   id: string; reference: string; status: string; title: string; quantity: number; totalMinor: number; itemsTotalMinor: number; deliveryFeeMinor: number;

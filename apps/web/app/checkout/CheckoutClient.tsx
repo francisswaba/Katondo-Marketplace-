@@ -6,7 +6,7 @@ import { money, type Cart } from '../../lib/orders';
 import LocationPicker, { type Pin } from '../../components/LocationPicker';
 import { useSignedInUser } from '../../lib/useSignedInUser';
 
-type Choice = { fulfilment: 'collection' | 'seller_delivery'; address: string; placeId: string; note: string; pin: Pin | null; landmark: string };
+type Choice = { fulfilment: 'collection' | 'seller_delivery' | 'platform_delivery'; address: string; placeId: string; note: string; pin: Pin | null; landmark: string };
 type Place = { id: string; province: string; district: string };
 
 export default function CheckoutClient({ payments = false }: { payments?: boolean }) {
@@ -49,6 +49,7 @@ export default function CheckoutClient({ payments = false }: { payments?: boolea
     for (const seller of cart.sellers) {
       items += seller.items.reduce((sum, item) => sum + item.priceMinor * item.quantity, 0);
       if (choices[seller.sellerId]?.fulfilment === 'seller_delivery' && seller.delivery) delivery += seller.delivery.feeMinor;
+      if (choices[seller.sellerId]?.fulfilment === 'platform_delivery' && cart.platformDelivery) delivery += cart.platformDelivery.feeMinor;
     }
     return { items, delivery };
   }, [cart, choices]);
@@ -116,8 +117,14 @@ export default function CheckoutClient({ payments = false }: { payments?: boolea
                     <span><strong>The seller delivers, {money(seller.delivery.feeMinor, cart.currency)}</strong><small>To {seller.delivery.area}, usually in {seller.delivery.minDays === seller.delivery.maxDays ? seller.delivery.minDays : `${seller.delivery.minDays}–${seller.delivery.maxDays}`} days.</small></span>
                   </label>
                 )}
+                {cart.platformDelivery && (
+                  <label className="choice-card">
+                    <input type="radio" name={`fulfil-${seller.sellerId}`} checked={choice?.fulfilment === 'platform_delivery'} onChange={() => choose(seller.sellerId, { fulfilment: 'platform_delivery' })} />
+                    <span><strong>Deliver item(s) to me, {money(cart.platformDelivery.feeMinor, cart.currency)}</strong><small>A Katondo driver collects from the seller and brings it to you. You get a 6-digit code to give the driver when it arrives.</small></span>
+                  </label>
+                )}
               </fieldset>
-              {choice?.fulfilment === 'seller_delivery' && (
+              {(choice?.fulfilment === 'seller_delivery' || choice?.fulfilment === 'platform_delivery') && (
                 <>
                   <label className="checkout-field">District
                     <select required value={choice.placeId} onChange={(event) => choose(seller.sellerId, { placeId: event.target.value })}>
@@ -134,7 +141,7 @@ export default function CheckoutClient({ payments = false }: { payments?: boolea
                 </>
               )}
               <label className="checkout-field">Note for {seller.sellerName} <small>(optional)</small><input maxLength={500} value={choice?.note ?? ''} onChange={(event) => choose(seller.sellerId, { note: event.target.value })} placeholder="For example, the best time to reach you" /></label>
-              <p className="checkout-subtotal">Order total: <strong>{money(subtotal + (choice?.fulfilment === 'seller_delivery' && seller.delivery ? seller.delivery.feeMinor : 0), cart.currency)}</strong></p>
+              <p className="checkout-subtotal">Order total: <strong>{money(subtotal + (choice?.fulfilment === 'seller_delivery' && seller.delivery ? seller.delivery.feeMinor : choice?.fulfilment === 'platform_delivery' && cart.platformDelivery ? cart.platformDelivery.feeMinor : 0), cart.currency)}</strong></p>
             </section>
           );
         })}

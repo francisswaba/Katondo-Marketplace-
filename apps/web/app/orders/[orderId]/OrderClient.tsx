@@ -26,7 +26,7 @@ const actionText: Record<string, { label: string; done: string; primary?: boolea
   cancel: { label: 'Cancel order', done: 'Order cancelled. The other person has been told, and the stock is back on the listing.' },
 };
 
-const stepsFor = (fulfilment: string) => ['pending', 'confirmed', fulfilment === 'seller_delivery' ? 'dispatched' : 'ready_for_collection', 'completed'];
+const stepsFor = (fulfilment: string) => ['pending', 'confirmed', fulfilment !== 'collection' ? 'dispatched' : 'ready_for_collection', 'completed'];
 
 export default function OrderClient({ orderId, features }: { orderId: string; features: FeatureFlags }) {
   const { user, checked, api, signIn } = useSignedInUser();
@@ -62,7 +62,7 @@ export default function OrderClient({ orderId, features }: { orderId: string; fe
     } catch (failure) { setError((failure as Error).message); } finally { setBusy(false); }
   }
 
-  const completeLabel = role === 'buyer' ? 'I’ve received it' : order.fulfilment === 'seller_delivery' ? 'Mark as delivered' : 'Mark as collected';
+  const completeLabel = role === 'buyer' ? 'I’ve received it' : order.fulfilment !== 'collection' ? 'Mark as delivered' : 'Mark as collected';
 
   return (
     <div className="order-detail">
@@ -114,10 +114,10 @@ export default function OrderClient({ orderId, features }: { orderId: string; fe
             <div><dt>{fulfilmentLabel(order.fulfilment)}</dt><dd>{order.deliveryFeeMinor ? money(order.deliveryFeeMinor, order.currency) : 'Free'}</dd></div>
             <div className="summary-total"><dt>Total</dt><dd>{money(order.totalMinor, order.currency)}</dd></div>
           </dl>
-          {order.paymentMethod !== 'katondo' && <p className="summary-small">{role === 'buyer' ? `Pay ${order.sellerName} directly when you ${order.fulfilment === 'seller_delivery' ? 'receive' : 'collect'} it, after checking it.` : `The buyer pays you directly on ${order.fulfilment === 'seller_delivery' ? 'delivery' : 'collection'}.`}</p>}
+          {order.paymentMethod !== 'katondo' && <p className="summary-small">{role === 'buyer' ? (order.fulfilment === 'platform_delivery' ? 'Pay the driver in cash when it arrives, after checking it.' : `Pay ${order.sellerName} directly when you ${order.fulfilment !== 'collection' ? 'receive' : 'collect'} it, after checking it.`) : (order.fulfilment === 'platform_delivery' ? 'A Katondo driver delivers this and collects payment from the buyer. Katondo will settle the item money with you.' : `The buyer pays you directly on ${order.fulfilment !== 'collection' ? 'delivery' : 'collection'}.`)}</p>}
         </section>
         <section>
-          <h2>{order.fulfilment === 'seller_delivery' ? 'Delivery' : 'Collection'}</h2>
+          <h2>{order.fulfilment !== 'collection' ? 'Delivery' : 'Collection'}</h2>
           {order.deliveryAddress && <p className="order-address">{order.deliveryAddress}</p>}
           {order.deliveryLandmark && <p className="order-address"><strong>Landmark:</strong> {order.deliveryLandmark}</p>}
           {order.deliveryPin && <p><a href={`https://www.google.com/maps/search/?api=1&query=${order.deliveryPin.lat},${order.deliveryPin.lng}`} target="_blank" rel="noreferrer">Open the delivery pin in maps</a></p>}

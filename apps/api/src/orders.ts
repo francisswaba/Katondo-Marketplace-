@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import express, { type Router } from 'express';
 import type { Pool, PoolClient } from 'pg';
 import { requireAnyRole, type AuthenticatedRequest } from './access.js';
+import { platformDeliveryFeeMinor, platformDeliveryOffered } from './platformDelivery.js';
 import { recordActivity } from './activity.js';
 import { openAuctionFor } from './auctions.js';
 import { paymentsEnabled, paymentWindowMinutes, refundOrder } from './payments.js';
@@ -129,7 +130,7 @@ export function createOrdersRouter(pool: Pool, authenticate: express.RequestHand
         imageUrl: row.image_key && mediaBase() ? `${mediaBase()}/${row.image_key}` : null,
       });
     }
-    return { currency: market.currency, sellers: [...groups.values()] };
+    return { currency: market.currency, platformDelivery: platformDeliveryOffered() ? { feeMinor: platformDeliveryFeeMinor() } : null, sellers: [...groups.values()] };
   }
 
   router.get('/api/cart', authenticate, requireCheckout, async (request: AuthenticatedRequest, response) => {
@@ -210,16 +211,18 @@ export function createOrdersRouter(pool: Pool, authenticate: express.RequestHand
       for (const group of groups) {
         const sellerId = String(group?.sellerId ?? '');
         const fulfilment = group?.fulfilment;
-        if (!uuidPattern.test(sellerId) || !['collection', 'seller_delivery'].includes(fulfilment)) throw new CheckoutError('Choose how you’ll get each order.');
+        if (!uuidPattern.test(sellerId) || !['collection', 'seller_delivery', 'platform_delivery'].includes(fulfilment)) throw new CheckoutError('Choose how you’ll get each order.');
+        if (fulfilment === 'platform_delivery' && !platformDeliveryOffered()) throw new CheckoutError('Katondo delivery isn’t available right now. Choose collection or seller delivery.');
+        const delivered = fulfilment !== 'collection';
         const address = cleanText(group?.deliveryAddress, 500);
-        if (fulfilment === 'seller_delivery' && (!address || address.length < 8)) throw new CheckoutError('Give a delivery address with enough detail for the seller to find you.');
+        if (delivered && (!address || address.length < 8)) throw new CheckoutError('Give a delivery address with enough detail for the seller to find you.');
         // The district comes from a list, so deliveries can be counted by place; the
         // street and area stay free text beside it, so nothing the seller needs is lost.
         const placeId = typeof group?.deliveryPlaceId === 'string' && uuidPattern.test(group.deliveryPlaceId) ? group.deliveryPlaceId : null;
-        if (fulfilment === 'seller_delivery' && !placeId) throw new CheckoutError('Choose the district you want the order delivered to.');
-        const pin = fulfilment === 'seller_delivery' ? readPin(group?.deliveryPin) : null;
+        if (delivered && !placeId) throw new CheckoutError('Choose the district you want the order delivered to.');
+        const pin = delivered ? readPin(group?.deliveryPin) : null;
         if (pin === 'invalid') throw new CheckoutError(pinProblem);
-        const landmark = fulfilment === 'seller_delivery' ? cleanText(group?.deliveryLandmark, 200) : null;
+        const landmark = delivered ? cleanText(group?.deliveryLandmark, 200) : null;
         if (placeId) {
           const place = await client.query(`SELECT id FROM analytics.places WHERE id = $1 AND country_code = $2 AND is_active`, [placeId, market.countryCode]);
           if (!place.rowCount) throw new CheckoutError('Choose a district from the list.');
@@ -244,7 +247,7 @@ export function createOrdersRouter(pool: Pool, authenticate: express.RequestHand
           if (taken.rows[0].quantity === 0) soldOut.push({ listingId: item.listing_id, title: item.title, sellerId });
           itemsTotal += Number(item.price_minor) * item.quantity;
         }
-        const fee = option ? Number(option.fee_minor) : 0;
+        const fee = option ? Number(option.fee_minor) : fulfilment === 'platform_delivery' ? platformDeliveryFeeMinor() : 0;
         const count = items.rows.length;
         const title = count === 1 ? items.rows[0].title : `${items.rows[0].title} and ${count - 1} more`;
         const order = await client.query(`
@@ -261,9 +264,9 @@ export function createOrdersRouter(pool: Pool, authenticate: express.RequestHand
         `, [
           userId, sellerId, items.rows[0].listing_id, title.slice(0, 200), items.rows.reduce((sum, item) => sum + item.quantity, 0),
           itemsTotal + fee, market.currency, market.countryCode, checkoutId, request.user!.displayName?.slice(0, 80) || 'Katondo buyer',
-          itemsTotal, fee, fulfilment, option?.id ?? null, fulfilment === 'seller_delivery' ? address : null, phone, cleanText(group?.note, 500),
+          itemsTotal, fee, fulfilment, option?.id ?? null, delivered ? address : null, phone, cleanText(group?.note, 500),
           payThroughKatondo ? 'awaiting_payment' : 'pending', payThroughKatondo ? 'katondo' : 'direct', payThroughKatondo ? 'unpaid' : 'not_applicable', paymentWindowMinutes(),
-          placeId, fulfilment === 'seller_delivery' ? address : null, pin?.lat ?? null, pin?.lng ?? null, landmark,
+          placeId, delivered ? address : null, pin?.lat ?? null, pin?.lng ?? null, landmark,
         ]);
         for (const item of items.rows) {
           await client.query(`
@@ -429,9 +432,10 @@ export function createOrdersRouter(pool: Pool, authenticate: express.RequestHand
         if (['confirmed', 'ready_for_collection', 'dispatched'].includes(status)) actions.push('complete');
       } else {
         if (status === 'pending') actions.push('confirm');
-        if (status === 'confirmed') actions.push(order.fulfilment === 'seller_delivery' ? 'dispatch' : 'ready');
+        // With Katondo delivery the driver takes over once the seller confirms, so the seller has nothing more to press.
+        if (status === 'confirmed' && order.fulfilment !== 'platform_delivery') actions.push(order.fulfilment === 'seller_delivery' ? 'dispatch' : 'ready');
         // When Katondo holds the payment, only the buyer confirms they have the item.
-        if (['ready_for_collection', 'dispatched'].includes(status) && !paidThroughKatondo) actions.push('complete');
+        if (['ready_for_collection', 'dispatched'].includes(status) && !paidThroughKatondo && order.fulfilment !== 'platform_delivery') actions.push('complete');
         if (['pending', 'confirmed', 'ready_for_collection', 'dispatched'].includes(status)) actions.push('cancel');
       }
       response.json({

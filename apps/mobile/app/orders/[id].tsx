@@ -52,9 +52,9 @@ export default function OrderScreen() {
 
   const { order, role, actions } = data;
   const labels = role === 'seller' ? sellerStatusLabels : statusLabels;
-  const steps = ['pending', 'confirmed', order.fulfilment === 'seller_delivery' ? 'dispatched' : 'ready_for_collection', 'completed'];
+  const steps = ['pending', 'confirmed', order.fulfilment !== 'collection' ? 'dispatched' : 'ready_for_collection', 'completed'];
   const reached = order.status === 'cancelled' ? -1 : steps.indexOf(order.status);
-  const completeLabel = role === 'buyer' ? 'I’ve received it' : order.fulfilment === 'seller_delivery' ? 'Mark as delivered' : 'Mark as collected';
+  const completeLabel = role === 'buyer' ? 'I’ve received it' : order.fulfilment !== 'collection' ? 'Mark as delivered' : 'Mark as collected';
 
   async function act(action: string) {
     if (action === 'cancel' && !cancelling) { setCancelling(true); return; }
@@ -122,9 +122,9 @@ export default function OrderScreen() {
         <Row style={{ justifyContent: 'space-between', marginTop: 4 }}><P muted>{fulfilmentLabel(order.fulfilment)}</P><P>{order.deliveryFeeMinor ? money(order.deliveryFeeMinor, order.currency) : 'Free'}</P></Row>
         <Row style={{ justifyContent: 'space-between', marginTop: 8 }}><Text style={{ color: theme.ink, fontWeight: '800', fontSize: 16 }}>Total</Text><Text style={{ color: theme.ink, fontWeight: '800', fontSize: 16 }}>{money(order.totalMinor, order.currency)}</Text></Row>
       </Card>
-      {order.paymentMethod !== 'katondo' && <P muted small style={{ marginTop: 8 }}>{role === 'buyer' ? `Pay ${order.sellerName} directly when you ${order.fulfilment === 'seller_delivery' ? 'receive' : 'collect'} it, after checking it.` : `The buyer pays you directly on ${order.fulfilment === 'seller_delivery' ? 'delivery' : 'collection'}.`}</P>}
+      {order.paymentMethod !== 'katondo' && <P muted small style={{ marginTop: 8 }}>{role === 'buyer' ? (order.fulfilment === 'platform_delivery' ? 'Pay the driver in cash when it arrives, after checking it.' : `Pay ${order.sellerName} directly when you ${order.fulfilment !== 'collection' ? 'receive' : 'collect'} it, after checking it.`) : (order.fulfilment === 'platform_delivery' ? 'A Katondo driver delivers this and collects payment from the buyer. Katondo will settle the item money with you.' : `The buyer pays you directly on ${order.fulfilment !== 'collection' ? 'delivery' : 'collection'}.`)}</P>}
 
-      <H2>{order.fulfilment === 'seller_delivery' ? 'Delivery' : 'Collection'}</H2>
+      <H2>{order.fulfilment !== 'collection' ? 'Delivery' : 'Collection'}</H2>
       {order.deliveryAddress ? <P>{order.deliveryAddress}</P> : null}
       {order.deliveryLandmark ? <P style={{ marginTop: 4 }}><Text style={{ fontWeight: '700' }}>Landmark: </Text>{order.deliveryLandmark}</P> : null}
       {order.deliveryPin ? <Text style={{ color: theme.brand, fontSize: 15, fontWeight: '600', marginTop: 4 }} onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${order.deliveryPin!.lat},${order.deliveryPin!.lng}`)}>Open the delivery pin in maps</Text> : null}

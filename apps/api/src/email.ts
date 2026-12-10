@@ -230,7 +230,9 @@ function compose(template: EmailTemplate, params: Params): Rendered {
       return { subject: `Order ${ref} placed with ${text(params.sellerName)}`, blocks: [
         { p: `Hi ${name},` },
         { p: `Your order ${ref} for “${text(params.title)}” (${text(params.total)}) has gone to ${text(params.sellerName)}. They have 3 days to confirm it.` },
-        { p: params.fulfilment === 'seller_delivery'
+        { p: params.fulfilment === 'platform_delivery'
+          ? 'Once they confirm, a Katondo driver will collect it and bring it to the address you gave. You’ll get a 6-digit code in the app to give the driver when it arrives.'
+          : params.fulfilment === 'seller_delivery'
           ? 'They’ll deliver to the address you gave. Pay them directly when it arrives, once you’ve checked the item.'
           : 'You’ll collect it. Agree a time and place in Katondo messages, and pay them directly when you collect, once you’ve checked the item.' },
         { button: { label: 'See your order', href: orderUrl(params) } },
@@ -239,14 +241,14 @@ function compose(template: EmailTemplate, params: Params): Rendered {
     case 'order_received':
       return { subject: `New order ${ref} from ${firstName(params.buyerName)}`, blocks: [
         { p: `Hi ${name},` },
-        { p: `${firstName(params.buyerName)} ordered “${text(params.title)}” (${text(params.total)}) for ${params.fulfilment === 'seller_delivery' ? 'delivery' : 'collection'}.` },
+        { p: `${firstName(params.buyerName)} ordered “${text(params.title)}” (${text(params.total)}) for ${params.fulfilment === 'platform_delivery' ? 'delivery by a Katondo driver, who will come to collect it once you confirm. Have it ready and packed' : params.fulfilment === 'seller_delivery' ? 'delivery' : 'collection'}.` },
         { p: 'Confirm it within 3 days, or it’s cancelled automatically and the stock goes back on your listing.' },
         { button: { label: 'Confirm the order', href: orderUrl(params) } },
       ] };
     case 'order_confirmed':
       return { subject: `${text(params.sellerName)} confirmed order ${ref}`, blocks: [
         { p: `Hi ${name},` },
-        { p: `${text(params.sellerName)} has confirmed your order ${ref} for “${text(params.title)}”.${params.fulfilment === 'seller_delivery' ? ' They’ll let you know when it’s on its way.' : ' They’ll let you know when it’s ready to collect.'}` },
+        { p: `${text(params.sellerName)} has confirmed your order ${ref} for “${text(params.title)}”.${params.fulfilment === 'platform_delivery' ? ' A Katondo driver will collect it and bring it to you.' : params.fulfilment === 'seller_delivery' ? ' They’ll let you know when it’s on its way.' : ' They’ll let you know when it’s ready to collect.'}` },
         { button: { label: 'See your order', href: orderUrl(params) } },
       ] };
     case 'order_ready':
