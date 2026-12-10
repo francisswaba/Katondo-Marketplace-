@@ -77,15 +77,23 @@ export function createAdministrationRouter(pool: Pool, authenticate: Authenticat
     }
   });
 
-  router.get('/api/admin/staff', authenticate, requireAnyRole(['super_administrator', 'auditor']), async (_request, response) => {
+  router.get('/api/admin/staff', authenticate, requireAnyRole(['super_administrator', 'auditor']), async (request, response) => {
+    const size = Math.min(Math.max(Math.floor(Number(request.query.pageSize)) || 20, 1), 50);
+    const page = Math.max(Math.floor(Number(request.query.page)) || 1, 1);
+    const search = typeof request.query.q === 'string' ? request.query.q.trim().slice(0, 80) : '';
+    const like = `%${search.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
     try {
+      const where = `($1 = '' OR sm.display_name ILIKE $2 OR u.email ILIKE $2 OR sm.staff_number ILIKE $2 OR sm.department ILIKE $2)`;
+      const total = Number((await pool.query(`SELECT COUNT(*) AS n FROM staff_members sm JOIN users u ON u.id = sm.user_id WHERE ${where}`, [search, like])).rows[0].n);
       const result = await pool.query(`
         SELECT sm.user_id, sm.display_name, sm.staff_number, sm.job_title, sm.department, sm.roles, sm.status,
                sm.last_sign_in_at, sm.created_at, u.email, u.phone
         FROM staff_members sm JOIN users u ON u.id = sm.user_id
+        WHERE ${where}
         ORDER BY sm.status, sm.display_name
-      `);
-      response.json({ staff: result.rows });
+        LIMIT $3 OFFSET $4
+      `, [search, like, size, (page - 1) * size]);
+      response.json({ staff: result.rows, total, page, pageSize: size });
     } catch (error) {
       console.error('Staff directory request failed', error);
       response.status(503).json({ error: 'The staff directory is temporarily unavailable.' });

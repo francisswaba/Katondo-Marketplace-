@@ -16,6 +16,11 @@ import AuctionsPanel from './AuctionsPanel';
 import PaymentsPanel from './PaymentsPanel';
 import LiveProviderPanel from './LiveProviderPanel';
 import AnalyticsPanel from './AnalyticsPanel';
+import SellerApplicationsPanel from './SellerApplicationsPanel';
+import StaffDirectoryPanel from './StaffDirectoryPanel';
+import RecentActivityPanel from './RecentActivityPanel';
+import MoneyChecksPanel from './MoneyChecksPanel';
+import OverviewPanel, { type TabId } from './OverviewPanel';
 
 type Capabilities = {
   accessWorkspace: boolean;
@@ -53,27 +58,6 @@ type StaffSession = {
   capabilities: Capabilities;
 };
 
-type SellerApplication = {
-  id: string;
-  seller_type: string;
-  display_name: string;
-  verification_status: string;
-  legal_name: string;
-  business_registration_number?: string;
-  nrc_number?: string;
-  contact_phone?: string;
-  city: string;
-  country_code: string;
-  accepted_at: string;
-  email?: string;
-  phone?: string;
-  agent_recommendation?: string;
-  contact_confirmed_at?: string | null;
-  auto_reviewed_at?: string | null;
-  duplicate_flags?: Array<{ field: string; sellerId: string; shopName: string; status: string }>;
-  agent_summary?: string;
-};
-
 type ActivitySettings = {
   collectBuyerActivity: boolean;
   collectSellerActivity: boolean;
@@ -85,18 +69,6 @@ type ActivitySettings = {
   updatedAt?: string;
 };
 
-type ActivityEvent = {
-  id: string;
-  actor_type: string;
-  actor_client_id?: string;
-  category: string;
-  event_name: string;
-  subject_type?: string;
-  subject_id?: string;
-  route?: string;
-  created_at: string;
-};
-
 type ServiceAgent = {
   id: string;
   client_id: string;
@@ -105,26 +77,6 @@ type ServiceAgent = {
   status: 'active' | 'disabled';
   permissions: string[];
   last_seen_at?: string;
-};
-
-type StaffMember = {
-  user_id: string;
-  display_name: string;
-  staff_number?: string;
-  job_title?: string;
-  department?: string;
-  roles: string[];
-  status: 'active' | 'suspended' | 'departed';
-  email?: string;
-  phone?: string;
-  last_sign_in_at?: string;
-};
-
-type Operations = {
-  sellerVerification: Array<{ status: string; count: number }>;
-  payments: Array<{ status: string; count: number; amount_minor: string }>;
-  payouts: Array<{ status: string; count: number; amount_minor: string }>;
-  activeDeliveryOptions: Array<{ delivery_mode: string; count: number }>;
 };
 
 const apiUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000').replace(/\/$/, '');
@@ -172,13 +124,9 @@ function friendlyRole(role: string) {
 export default function AdminWorkspaceClient() {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<StaffSession | null>(null);
-  const [applications, setApplications] = useState<SellerApplication[]>([]);
-  const [operations, setOperations] = useState<Operations | null>(null);
   const [settings, setSettings] = useState<ActivitySettings | null>(null);
-  const [events, setEvents] = useState<ActivityEvent[]>([]);
-  const [agents, setAgents] = useState<ServiceAgent[]>([]);
-  const [staffMembers, setStaffMembers] = useState<StaffMember[]>([]);
-  const [reviewReasons, setReviewReasons] = useState<Record<string, string>>({});
+  const [agents, setAgents] = useState<ServiceAgent[] | null>(null);
+  const [tab, setTab] = useState<TabId>('overview');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState('');
   const [message, setMessage] = useState('');
@@ -194,35 +142,13 @@ export default function AdminWorkspaceClient() {
       .finally(() => setLoading(false));
   }, []);
 
+  // Only the session is fetched up front. Each tab loads its own data when it opens.
   useEffect(() => {
     if (!user?.access_token) return;
     let active = true;
     setLoading(true);
     apiRequest<StaffSession>('/api/admin/session', user.access_token)
-      .then(async (nextSession) => {
-        if (!active) return;
-        setSession(nextSession);
-        const tasks: Promise<void>[] = [];
-        if (nextSession.capabilities.viewSellerApplications) {
-          tasks.push(apiRequest<{ applications: SellerApplication[] }>('/api/admin/seller-applications', user.access_token).then((payload) => { if (active) setApplications(payload.applications); }));
-        }
-        if (nextSession.capabilities.viewOperations) {
-          tasks.push(apiRequest<Operations>('/api/admin/operations/overview', user.access_token).then((payload) => { if (active) setOperations(payload); }));
-        }
-        if (nextSession.capabilities.manageActivity) {
-          tasks.push(apiRequest<{ settings: ActivitySettings }>('/api/admin/settings/activity-collection', user.access_token).then((payload) => { if (active) setSettings(payload.settings); }));
-        }
-        if (nextSession.capabilities.viewActivity) {
-          tasks.push(apiRequest<{ events: ActivityEvent[] }>('/api/admin/activity?limit=50', user.access_token).then((payload) => { if (active) setEvents(payload.events); }));
-        }
-        if (nextSession.capabilities.viewStaff) {
-          tasks.push(apiRequest<{ staff: StaffMember[] }>('/api/admin/staff', user.access_token).then((payload) => { if (active) setStaffMembers(payload.staff); }));
-        }
-        if (nextSession.capabilities.manageAgents || nextSession.staff.roles.includes('auditor')) {
-          tasks.push(apiRequest<{ agents: ServiceAgent[] }>('/api/admin/agents', user.access_token).then((payload) => { if (active) setAgents(payload.agents); }));
-        }
-        await Promise.all(tasks);
-      })
+      .then((nextSession) => { if (active) setSession(nextSession); })
       .catch(async (error: Error) => {
         if (error instanceof ApiError && error.code === 'staff_step_up_required' && error.authContext && await stepUp(error.authContext)) return;
         if (active) setMessage(error.message);
@@ -231,6 +157,43 @@ export default function AdminWorkspaceClient() {
     return () => { active = false; };
   }, [user]);
 
+  const caps = session?.capabilities;
+  const isAuditor = Boolean(session?.staff.roles.includes('auditor'));
+  const canSeeAgents = Boolean(caps && (caps.manageAgents || isAuditor));
+  const tabs: Array<{ id: TabId; label: string }> = caps ? ([
+    { id: 'overview', label: 'Overview', show: true },
+    { id: 'sellers', label: 'Sellers', show: caps.viewSellerApplications },
+    { id: 'orders', label: 'Orders', show: Boolean(caps.viewOrders) },
+    { id: 'money', label: 'Money', show: Boolean(caps.viewPayments) },
+    { id: 'live', label: 'Live and auctions', show: Boolean(caps.viewAuctions || caps.viewLive) },
+    { id: 'support', label: 'Help and reviews', show: Boolean(caps.viewSupportCases || caps.handleMessageReports || caps.viewReviews) },
+    { id: 'people', label: 'People', show: caps.viewStaff || canSeeAgents },
+    { id: 'platform', label: 'Platform', show: caps.viewReleaseControls || caps.manageActivity || caps.viewActivity },
+  ] as const).filter((item) => item.show).map(({ id, label }) => ({ id, label })) : [];
+
+  // Open the tab named in the address (#money), if this person can see it.
+  useEffect(() => {
+    if (!session) return;
+    const wanted = window.location.hash.replace('#', '') as TabId;
+    if (tabs.some((item) => item.id === wanted)) setTab(wanted);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session]);
+  function go(next: TabId) {
+    setTab(next); setMessage('');
+    window.history.replaceState(null, '', next === 'overview' ? window.location.pathname : `#${next}`);
+  }
+
+  // Settings and agents are fetched the first time their tab opens.
+  useEffect(() => {
+    if (!user?.access_token || !caps) return;
+    if (tab === 'platform' && caps.manageActivity && !settings) {
+      apiRequest<{ settings: ActivitySettings }>('/api/admin/settings/activity-collection', user.access_token).then((payload) => setSettings(payload.settings)).catch((error: Error) => setMessage(error.message));
+    }
+    if (tab === 'people' && canSeeAgents && !agents) {
+      apiRequest<{ agents: ServiceAgent[] }>('/api/admin/agents', user.access_token).then((payload) => setAgents(payload.agents)).catch((error: Error) => setMessage(error.message));
+    }
+  }, [tab, user, caps, canSeeAgents, settings, agents]);
+
   async function signIn() {
     setMessage('');
     await getUserManager()?.signinRedirect({ state: { returnTo: '/admin' } });
@@ -238,29 +201,6 @@ export default function AdminWorkspaceClient() {
 
   async function signOut() {
     await getUserManager()?.signoutRedirect();
-  }
-
-  async function reviewApplication(sellerId: string, status: 'in_review' | 'verified' | 'rejected') {
-    if (!user?.access_token) return;
-    const reason = reviewReasons[sellerId]?.trim() || '';
-    if (reason.length < 3) {
-      setMessage('Add a review reason of at least three characters.');
-      return;
-    }
-    setSaving(`review-${sellerId}`);
-    setMessage('');
-    try {
-      await apiRequest(`/api/admin/seller-applications/${sellerId}/review`, user.access_token, {
-        method: 'POST', body: JSON.stringify({ status, reason }),
-      });
-      setApplications((current) => status === 'in_review' ? current.map((application) => application.id === sellerId ? { ...application, verification_status: status } : application) : current.filter((application) => application.id !== sellerId));
-      setReviewReasons((current) => ({ ...current, [sellerId]: '' }));
-      setMessage(status === 'verified' ? 'Seller approved. They’ve been emailed and can publish listings now.' : status === 'rejected' ? 'Application declined. The applicant has been emailed the reason.' : 'Moved to review. Check the details, then approve or decline.');
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'The review could not be saved.');
-    } finally {
-      setSaving('');
-    }
   }
 
   async function saveSettings(event: FormEvent<HTMLFormElement>) {
@@ -293,7 +233,7 @@ export default function AdminWorkspaceClient() {
         method: 'POST',
         body: JSON.stringify({ clientId: form.get('clientId'), name: form.get('name'), description: form.get('description'), permissions }),
       });
-      setAgents((current) => [...current, payload.agent].sort((left, right) => left.name.localeCompare(right.name)));
+      setAgents((current) => [...(current ?? []), payload.agent].sort((left, right) => left.name.localeCompare(right.name)));
       event.currentTarget.reset();
       setMessage('AI service agent registered. Create its credentials only in the approved identity provider.');
     } catch (error) {
@@ -311,49 +251,10 @@ export default function AdminWorkspaceClient() {
       const payload = await apiRequest<{ agent: ServiceAgent }>(`/api/admin/agents/${agent.id}/status`, user.access_token, {
         method: 'PATCH', body: JSON.stringify({ status }),
       });
-      setAgents((current) => current.map((item) => item.id === agent.id ? { ...item, ...payload.agent } : item));
+      setAgents((current) => (current ?? []).map((item) => item.id === agent.id ? { ...item, ...payload.agent } : item));
       setMessage(`Agent ${status}.`);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'The agent status could not be changed.');
-    } finally {
-      setSaving('');
-    }
-  }
-
-  async function editStaffProfile(staffMember: StaffMember) {
-    if (!user?.access_token) return;
-    const jobTitle = window.prompt(`Job title for ${staffMember.display_name} (shown when customers check their staff number)`, staffMember.job_title ?? '');
-    if (jobTitle === null) return;
-    const department = window.prompt(`Department for ${staffMember.display_name}`, staffMember.department ?? '');
-    if (department === null) return;
-    setSaving(`staff-${staffMember.user_id}`);
-    setMessage('');
-    try {
-      const payload = await apiRequest<{ staff: StaffMember }>(`/api/admin/staff/${staffMember.user_id}/profile`, user.access_token, {
-        method: 'PATCH', body: JSON.stringify({ jobTitle, department }),
-      });
-      setStaffMembers((current) => current.map((member) => member.user_id === staffMember.user_id ? { ...member, ...payload.staff } : member));
-      setMessage(`Saved details for ${staffMember.display_name}.`);
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'The staff details could not be saved.');
-    } finally {
-      setSaving('');
-    }
-  }
-
-  async function changeStaffStatus(staffMember: StaffMember) {
-    if (!user?.access_token) return;
-    const status = staffMember.status === 'active' ? 'suspended' : 'active';
-    setSaving(`staff-${staffMember.user_id}`);
-    setMessage('');
-    try {
-      const payload = await apiRequest<{ staff: StaffMember }>(`/api/admin/staff/${staffMember.user_id}/status`, user.access_token, {
-        method: 'PATCH', body: JSON.stringify({ status }),
-      });
-      setStaffMembers((current) => current.map((member) => member.user_id === staffMember.user_id ? { ...member, ...payload.staff } : member));
-      setMessage(`Staff access ${status}.`);
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'The staff status could not be changed.');
     } finally {
       setSaving('');
     }
@@ -365,7 +266,7 @@ export default function AdminWorkspaceClient() {
     return <main className="admin-gate"><Link className="wordmark" href="/"><BrandMark />katondo</Link><ThemeToggle /><p>Opening the staff workspace…</p></main>;
   }
 
-  if (!configured || !user || !session) {
+  if (!configured || !user || !session || !caps) {
     return (
       <main className="admin-gate">
         <Link className="wordmark" href="/"><BrandMark />katondo</Link><ThemeToggle />
@@ -383,34 +284,38 @@ export default function AdminWorkspaceClient() {
     );
   }
 
+  const token = user.access_token;
   return (
     <main className="admin-shell">
       <header className="admin-topbar"><div><Link className="wordmark" href="/"><BrandMark />katondo</Link><span className="admin-badge">Operations</span></div><div className="admin-user"><span>{session.staff.display_name}</span><Link className="text-link" href="/account">Account settings</Link><button className="text-button" type="button" onClick={signOut}>Sign out</button><ThemeToggle /></div></header>
       <section className="admin-heading"><div><p className="eyebrow">Staff workspace</p><h1>Welcome back, {session.staff.display_name.split(' ')[0]}.</h1><div className="role-list">{session.staff.roles.map((role) => <span key={role}>{friendlyRole(role)}</span>)}</div></div><p>Your available tools follow the roles assigned to your work account. Every sensitive change is recorded in the audit history.</p></section>
+      <nav className="admin-tabs" aria-label="Staff workspace sections">
+        {tabs.map((item) => <button key={item.id} type="button" className={tab === item.id ? 'on' : ''} aria-current={tab === item.id ? 'page' : undefined} onClick={() => go(item.id)}>{item.label}</button>)}
+      </nav>
       {message && <div className="admin-flash" role="status">{message}</div>}
 
-      {session.capabilities.viewOperations && operations && <section className="admin-section"><div className="admin-section-title"><div><p className="eyebrow">Marketplace health</p><h2>Operations overview</h2></div></div><div className="metric-grid"><article><strong>{operations.sellerVerification.reduce((total, item) => total + Number(item.count), 0)}</strong><span>Seller records</span></article><article><strong>{operations.payments.reduce((total, item) => total + Number(item.count), 0)}</strong><span>Payment records</span></article><article><strong>{operations.payouts.reduce((total, item) => total + Number(item.count), 0)}</strong><span>Payout records</span></article><article><strong>{operations.activeDeliveryOptions.reduce((total, item) => total + Number(item.count), 0)}</strong><span>Delivery options</span></article></div></section>}
+      {tab === 'overview' && <OverviewPanel token={token} canSeeOperations={caps.viewOperations} onGo={go} />}
 
-      {session.capabilities.viewReleaseControls && <ReleaseControlsPanel token={user.access_token} canManage={session.capabilities.manageReleaseControls} />}
+      {tab === 'sellers' && caps.viewSellerApplications && <SellerApplicationsPanel token={token} canReview={caps.reviewSellerApplications} />}
 
-      {session.capabilities.viewSellerApplications && <section className="admin-section"><div className="admin-section-title"><div><p className="eyebrow">Trust and safety</p><h2>Seller applications</h2></div><span>{applications.length} awaiting action</span></div><div className="application-table">{applications.map((application) => <article className="review-card" key={application.id}><div className="review-card-head"><div><span>{friendlyRole(application.seller_type)}</span><h3>{application.display_name}</h3><p>{application.legal_name} · {application.city}</p></div><strong>{friendlyRole(application.verification_status)}</strong></div><div className="check-flags"><span className={application.contact_confirmed_at ? 'passed' : 'failed'}>{application.contact_confirmed_at ? '✓ Contact confirmed' : '× Contact not confirmed'}</span>{application.auto_reviewed_at && <span className="passed">✓ Moved to review automatically</span>}{(application.duplicate_flags ?? []).map((flag) => <span className="failed" key={`${flag.field}-${flag.sellerId}`}>× Same {flag.field === 'nrc_number' ? 'NRC number' : flag.field === 'contact_phone' ? 'phone number' : 'registration number'} as “{flag.shopName}” ({friendlyRole(flag.status)})</span>)}{(application.duplicate_flags ?? []).length === 0 && <span className="passed">✓ No matching NRC, phone or registration number</span>}</div><dl><div><dt>Contact</dt><dd>{application.email || application.phone || 'Verified in identity account'}</dd></div>{application.business_registration_number && <div><dt>PACRA number</dt><dd>{application.business_registration_number}</dd></div>}{application.nrc_number && <div><dt>NRC</dt><dd>{application.nrc_number}</dd></div>}{application.contact_phone && <div><dt>Phone</dt><dd>{application.contact_phone}</dd></div>}<div><dt>Submitted</dt><dd>{new Date(application.accepted_at).toLocaleString('en-ZM')}</dd></div></dl>{application.agent_recommendation && <div className="agent-note"><strong>AI triage: {friendlyRole(application.agent_recommendation)}</strong><p>{application.agent_summary}</p><span>Advisory only — a person must decide.</span></div>}{session.capabilities.reviewSellerApplications && <div className="review-actions"><label>Review reason<textarea value={reviewReasons[application.id] || ''} maxLength={500} onChange={(event) => setReviewReasons((current) => ({ ...current, [application.id]: event.target.value }))} /></label><div>{application.verification_status === 'in_review'
-                ? <button type="button" disabled={saving === `review-${application.id}`} onClick={() => reviewApplication(application.id, 'verified')}>Approve seller</button>
-                : <button type="button" disabled={saving === `review-${application.id}`} onClick={() => reviewApplication(application.id, 'in_review')}>Move to review</button>}<button className="danger-button" type="button" disabled={saving === `review-${application.id}`} onClick={() => reviewApplication(application.id, 'rejected')}>Decline</button></div></div>}</article>)}{applications.length === 0 && <div className="admin-empty">No seller applications are waiting for action.</div>}</div></section>}
+      {tab === 'orders' && caps.viewOrders && <OrdersPanel token={token} />}
 
-      {session.capabilities.viewOrders && <OrdersPanel token={user.access_token} />}
-      {session.capabilities.viewAuctions && <AuctionsPanel token={user.access_token} canManage={Boolean(session.capabilities.manageAuctions)} />}
-      {session.capabilities.viewLive && <LiveProviderPanel token={user.access_token} canManage={Boolean(session.capabilities.manageLive)} canStop={Boolean(session.capabilities.stopLive)} canSeeSettings={Boolean(session.capabilities.viewLiveSettings)} />}
-      {session.capabilities.viewPayments && <PaymentsPanel token={user.access_token} canManage={Boolean(session.capabilities.managePayments)} />}
-      {session.capabilities.viewSupportCases && <SupportQueuePanel token={user.access_token} canHandle={Boolean(session.capabilities.handleSupportCases)} />}
+      {tab === 'money' && caps.viewPayments && <MoneyChecksPanel token={token} />}
+      {tab === 'money' && caps.viewPayments && <PaymentsPanel token={token} canManage={Boolean(caps.managePayments)} />}
 
-      {session.capabilities.handleMessageReports && <ConversationReportsPanel token={user.access_token} />}
+      {tab === 'live' && caps.viewAuctions && <AuctionsPanel token={token} canManage={Boolean(caps.manageAuctions)} />}
+      {tab === 'live' && caps.viewLive && <LiveProviderPanel token={token} canManage={Boolean(caps.manageLive)} canStop={Boolean(caps.stopLive)} canSeeSettings={Boolean(caps.viewLiveSettings)} />}
 
-      {session.capabilities.viewReviews && <ReviewModerationPanel token={user.access_token} canModerate={Boolean(session.capabilities.moderateReviews)} />}
+      {tab === 'support' && caps.viewSupportCases && <SupportQueuePanel token={token} canHandle={Boolean(caps.handleSupportCases)} />}
+      {tab === 'support' && caps.handleMessageReports && <ConversationReportsPanel token={token} />}
+      {tab === 'support' && caps.viewReviews && <ReviewModerationPanel token={token} canModerate={Boolean(caps.moderateReviews)} />}
 
-      {session.capabilities.viewStaff && <StaffAccessPanel token={user.access_token} canManage={Boolean(session.capabilities.manageStaff)} />}
-      {session.capabilities.viewStaff && <section className="admin-section"><div className="admin-section-title"><div><p className="eyebrow">Access control</p><h2>Staff directory</h2></div><span>Everyone who has opened the staff workspace</span></div><div className="agent-list">{staffMembers.map((staffMember) => <article key={staffMember.user_id}><div><strong>{staffMember.display_name}</strong>{staffMember.staff_number && <span className="staff-number">{staffMember.staff_number}</span>}<span className={`status-pill ${staffMember.status === 'active' ? 'active' : 'disabled'}`}>{staffMember.status}</span><p>{[staffMember.job_title, staffMember.department].filter(Boolean).join(', ') || 'No job title yet'}</p><p>{staffMember.email || staffMember.phone || 'Verified work identity'}</p><small>{staffMember.roles.map(friendlyRole).join(', ')}{staffMember.last_sign_in_at ? `. Last sign-in ${new Date(staffMember.last_sign_in_at).toLocaleString('en-ZM')}` : ''}</small></div>{session.capabilities.manageStaff && staffMember.status !== 'departed' && <div className="staff-actions"><button type="button" disabled={saving === `staff-${staffMember.user_id}`} onClick={() => editStaffProfile(staffMember)}>Edit details</button><button type="button" disabled={saving === `staff-${staffMember.user_id}`} onClick={() => changeStaffStatus(staffMember)}>{staffMember.status === 'active' ? 'Suspend' : 'Reactivate'}</button></div>}</article>)}{staffMembers.length === 0 && <div className="admin-empty">Staff members appear after their first successful staff sign-in.</div>}</div></section>}
+      {tab === 'people' && caps.viewStaff && <StaffAccessPanel token={token} canManage={Boolean(caps.manageStaff)} />}
+      {tab === 'people' && caps.viewStaff && <StaffDirectoryPanel token={token} canManage={Boolean(caps.manageStaff)} />}
 
-      {session.capabilities.manageActivity && settings && <section className="admin-section"><div className="admin-section-title"><div><p className="eyebrow">Data governance</p><h2>Activity collection</h2></div><span>Top administrator only</span></div><p className="section-copy">Each category is optional and starts disabled. Katondo never records passwords, access tokens, payment credentials, identity documents, private message contents, or form-field contents in this ledger.</p><form className="settings-form" onSubmit={saveSettings}>{([
+      {tab === 'platform' && caps.viewReleaseControls && <ReleaseControlsPanel token={token} canManage={caps.manageReleaseControls} />}
+
+      {tab === 'platform' && caps.manageActivity && settings && <section className="admin-section"><div className="admin-section-title"><div><p className="eyebrow">Data governance</p><h2>Activity collection</h2></div><span>Top administrator only</span></div><p className="section-copy">Each category is optional and starts disabled. Katondo never records passwords, access tokens, payment credentials, identity documents, private message contents, or form-field contents in this ledger.</p><form className="settings-form" onSubmit={saveSettings}>{([
         ['collectBuyerActivity', 'Buyer activity', 'Approved account events such as catalogue views, searches, and checkout starts.'],
         ['collectSellerActivity', 'Seller activity', 'Seller application, dashboard, and listing workflow events.'],
         ['collectStaffActivity', 'Staff activity', 'Workspace access, reviews, and operational actions.'],
@@ -419,10 +324,10 @@ export default function AdminWorkspaceClient() {
         ['collectTechnicalContext', 'Technical context', 'Hashed IP address and shortened user-agent string. Requires a protected hashing secret.'],
       ] as const).map(([field, title, description]) => <label className="setting-row" key={field}><span><strong>{title}</strong><small>{description}</small></span><input type="checkbox" checked={settings[field]} onChange={(event) => setSettings((current) => current ? { ...current, [field]: event.target.checked } : current)} /></label>)}<label className="retention-field">Retention period<input type="number" min={1} max={365} value={settings.retentionDays} onChange={(event) => setSettings((current) => current ? { ...current, retentionDays: Number(event.target.value) } : current)} /><span>days</span></label><button className="primary-button button-reset" type="submit" disabled={saving === 'settings'}>{saving === 'settings' ? 'Saving…' : 'Save collection settings'}</button></form></section>}
 
-      {(session.capabilities.manageAgents || session.staff.roles.includes('auditor')) && <section className="admin-section"><div className="admin-section-title"><div><p className="eyebrow">Automation</p><h2>AI service agents</h2></div><span>Human decisions stay required</span></div><p className="section-copy">Agents use identity-provider machine credentials, receive only registered permissions, and cannot approve or reject sellers. Katondo stores their recommendations for staff review.</p>{session.capabilities.manageAgents && <form className="agent-form" onSubmit={registerAgent}><label>Agent name<input name="name" required minLength={2} maxLength={120} /></label><label>Identity provider client ID<input name="clientId" required minLength={3} maxLength={200} /></label><label className="wide-field">Purpose and owner<textarea name="description" maxLength={500} /></label><fieldset className="wide-field"><legend>Permissions</legend>{agentPermissions.map((permission) => <label className="check-row" key={permission}><input type="checkbox" name={permission} /><span>{permission}</span></label>)}</fieldset><button className="button-quiet button-reset" type="submit" disabled={saving === 'agent'}>Register agent</button></form>}<div className="agent-list">{agents.map((agent) => <article key={agent.id}><div><strong>{agent.name}</strong><span className={`status-pill ${agent.status}`}>{agent.status}</span><p>{agent.description || agent.client_id}</p><small>{agent.permissions.join(' · ')}</small></div>{session.capabilities.manageAgents && <button type="button" disabled={saving === `agent-${agent.id}`} onClick={() => changeAgentStatus(agent)}>{agent.status === 'active' ? 'Disable' : 'Enable'}</button>}</article>)}{agents.length === 0 && <div className="admin-empty">No AI service agents are registered.</div>}</div></section>}
+      {tab === 'people' && canSeeAgents && agents && <section className="admin-section"><div className="admin-section-title"><div><p className="eyebrow">Automation</p><h2>AI service agents</h2></div><span>Human decisions stay required</span></div><p className="section-copy">Agents use identity-provider machine credentials, receive only registered permissions, and cannot approve or reject sellers. Katondo stores their recommendations for staff review.</p>{caps.manageAgents && <form className="agent-form" onSubmit={registerAgent}><label>Agent name<input name="name" required minLength={2} maxLength={120} /></label><label>Identity provider client ID<input name="clientId" required minLength={3} maxLength={200} /></label><label className="wide-field">Purpose and owner<textarea name="description" maxLength={500} /></label><fieldset className="wide-field"><legend>Permissions</legend>{agentPermissions.map((permission) => <label className="check-row" key={permission}><input type="checkbox" name={permission} /><span>{permission}</span></label>)}</fieldset><button className="button-quiet button-reset" type="submit" disabled={saving === 'agent'}>Register agent</button></form>}<div className="agent-list">{agents.map((agent) => <article key={agent.id}><div><strong>{agent.name}</strong><span className={`status-pill ${agent.status}`}>{agent.status}</span><p>{agent.description || agent.client_id}</p><small>{agent.permissions.join(' · ')}</small></div>{caps.manageAgents && <button type="button" disabled={saving === `agent-${agent.id}`} onClick={() => changeAgentStatus(agent)}>{agent.status === 'active' ? 'Disable' : 'Enable'}</button>}</article>)}{agents.length === 0 && <div className="admin-empty">No AI service agents are registered.</div>}</div></section>}
 
-      {session.capabilities.viewActivity && <AnalyticsPanel token={user.access_token} />}
-      {session.capabilities.viewActivity && <section className="admin-section"><div className="admin-section-title"><div><p className="eyebrow">Accountability</p><h2>Recent activity</h2></div><span>Latest 50 events</span></div><div className="event-table">{events.map((event) => <article key={event.id}><time>{new Date(event.created_at).toLocaleString('en-ZM')}</time><strong>{event.event_name}</strong><span>{friendlyRole(event.actor_type)} · {event.category}</span><small>{event.route || event.subject_type || 'Recorded event'}</small></article>)}{events.length === 0 && <div className="admin-empty">No activity events have been collected.</div>}</div></section>}
+      {tab === 'platform' && caps.viewActivity && <AnalyticsPanel token={token} />}
+      {tab === 'platform' && caps.viewActivity && <RecentActivityPanel token={token} />}
 
       <footer><Link className="wordmark" href="/"><BrandMark />katondo</Link><p>Staff access is role based and audited.</p><span>Multi-market operations</span></footer>
     </main>

@@ -6,6 +6,7 @@ import type { Pool, PoolClient } from 'pg';
 import sharp, { type Metadata, type Sharp } from 'sharp';
 import type { AuthenticatedRequest } from './access.js';
 import { findPlatformUserId } from './identity.js';
+import { assessPhoto, type PhotoQuality } from './photoQuality.js';
 
 /**
  * Listing photos and videos.
@@ -145,6 +146,7 @@ export function createMediaRouter(pool: Pool, authenticate: express.RequestHandl
       const id = randomUUID();
       const prefix = `listings/${seller.id}/${id}`;
       const declared = String(request.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+      let quality: PhotoQuality | null = null;
       let record: { mediaType: 'image' | 'video'; key: string; thumbKey: string | null; contentType: string; size: number; width: number | null; height: number | null };
 
       if (imageTypes.has(declared) || declared.startsWith('image/')) {
@@ -160,6 +162,8 @@ export function createMediaRouter(pool: Pool, authenticate: express.RequestHandl
         if (!meta.format || !['jpeg', 'png', 'webp'].includes(meta.format)) {
           return void response.status(415).json({ error: 'Use a JPEG, PNG or WebP photo.' });
         }
+        // Advice only: never blocks the upload, and a failed check is ignored.
+        quality = await assessPhoto(body).catch(() => null);
         // rotate() turns the photo upright; sharp drops hidden details (such as GPS) unless told to keep them.
         const main = await image.clone().rotate().resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true }).webp({ quality: 80 }).toBuffer({ resolveWithObject: true });
         const thumb = await image.clone().rotate().resize({ width: 480, height: 480, fit: 'inside', withoutEnlargement: true }).webp({ quality: 72 }).toBuffer();
@@ -181,7 +185,7 @@ export function createMediaRouter(pool: Pool, authenticate: express.RequestHandl
       `, [id, seller.id, record.mediaType, record.key, record.thumbKey, record.contentType, record.size, record.width, record.height]);
       const base = (process.env.MEDIA_BASE_URL ?? '').replace(/\/$/, '');
       response.status(201).json({
-        upload: { id, type: record.mediaType, url: `${base}/${record.key}`, thumbnailUrl: record.thumbKey ? `${base}/${record.thumbKey}` : null },
+        upload: { id, type: record.mediaType, url: `${base}/${record.key}`, thumbnailUrl: record.thumbKey ? `${base}/${record.thumbKey}` : null, ...(quality && quality.warnings.length ? { quality: { warnings: quality.warnings, messages: quality.messages } } : {}) },
       });
     } catch (error) {
       console.error('Media upload failed', (error as Error).message);

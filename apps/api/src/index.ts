@@ -22,6 +22,9 @@ import { createLiveRouter, startLiveJobs } from './live.js';
 import { createNotificationsRouter, startPushWorker } from './notifications.js';
 import { createPaymentsRouter, startPaymentJobs } from './payments.js';
 import { createDeliveryRouter, startDeliveryJobs } from './delivery.js';
+import { createReconciliationRouter } from './reconciliation.js';
+import { createAdminSummaryRouter } from './adminSummary.js';
+import { listSellerApplications } from './sellerQueue.js';
 import { createOrdersRouter, startOrderJobs } from './orders.js';
 import { createSavedRouter } from './saved.js';
 import { createListingsRouter, listingColumns, mapListingRow } from './listings.js';
@@ -568,28 +571,9 @@ app.get('/api/admin/health', authenticate, requireAnyRole(staffRoles), (_request
 app.get('/api/admin/seller-applications', authenticate, requireAnyRole(['super_administrator', 'administrator', 'seller_reviewer', 'auditor']), async (request: AuthenticatedRequest, response) => {
   try {
     request.user!.platformUserId = await ensurePlatformUser(pool, request.user!);
-    const result = await pool.query(`
-      SELECT s.id, s.user_id, s.seller_type, s.display_name, s.verification_status,
-             a.legal_name, a.business_registration_number, a.nrc_number, a.contact_phone, a.city, a.country_code, a.accepted_at,
-             u.email, u.phone,
-             a.contact_confirmed_at, a.duplicate_flags, a.auto_reviewed_at,
-             triage.recommendation AS agent_recommendation,
-             triage.summary AS agent_summary,
-             triage.created_at AS agent_recommended_at
-      FROM sellers s
-      JOIN seller_applications a ON a.seller_id = s.id
-      JOIN users u ON u.id = s.user_id
-      LEFT JOIN LATERAL (
-        SELECT recommendation, summary, created_at
-        FROM agent_triage_recommendations
-        WHERE seller_id = s.id
-        ORDER BY created_at DESC LIMIT 1
-      ) triage ON TRUE
-      WHERE s.verification_status IN ('pending', 'in_review') AND a.country_code = $1
-      ORDER BY a.accepted_at ASC
-    `, [market.countryCode]);
-    await recordActivity(pool, request, 'staff', 'staff.seller_applications_viewed', { metadata: { count: result.rowCount } });
-    response.json({ applications: result.rows });
+    const { rows, total, page, size } = await listSellerApplications(pool, market.countryCode, request.query);
+    await recordActivity(pool, request, 'staff', 'staff.seller_applications_viewed', { metadata: { count: rows.length } });
+    response.json({ applications: rows, total, page, pageSize: size });
   } catch (error) {
     console.error('Seller application review queue failed', error);
     response.status(503).json({ error: 'Seller applications are temporarily unavailable.' });
@@ -702,6 +686,8 @@ app.use(createMediaRouter(pool, authenticate));
 app.use(createStaffAccessRouter(pool, authenticate));
 app.use(createOrdersRouter(pool, authenticate));
 app.use(createDeliveryRouter(pool, authenticate));
+app.use(createReconciliationRouter(pool, authenticate));
+app.use(createAdminSummaryRouter(pool, authenticate));
 app.use(createSavedRouter(pool, authenticate));
 app.use(createAnalyticsRouter(pool, optionalAuthenticate));
 app.use(createAuctionsRouter(pool, authenticate));
