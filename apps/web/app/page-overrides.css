@@ -504,3 +504,11 @@ form { gap: 16px; }
   .site-header .header-cart, .site-header .header-bell, .site-header .theme-toggle, .site-header .auth-slot, .site-header .auth-signin, .site-header .auth-menu { order: 2; }
   .site-header .header-search { order: 3; flex: 1 1 100%; max-width: none; }
 }
+
+/* Live badges breathe: they grow and shrink gently so a live moment looks alive. Off when the device asks for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .live-badge, .auction-live-tag { animation: live-breathe 1.6s ease-in-out infinite; transform-origin: left center; }
+  .live-badge .live-dot, .nav-live .live-dot { animation: live-dot-beat 1.6s ease-in-out infinite; }
+  @keyframes live-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+  @keyframes live-dot-beat { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.5); } }
+}
