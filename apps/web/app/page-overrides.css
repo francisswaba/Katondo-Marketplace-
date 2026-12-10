@@ -275,7 +275,7 @@ h1 em,.seller-intro h1 em{font-style:normal;color:inherit;letter-spacing:inherit
 .auction-grid{list-style:none;padding:0;margin:8.0px 0 32.0px;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:24.0px}
 .auction-card{display:grid;gap:4px;color:var(--ink);text-decoration:none}
 .auction-card-art{position:relative;display:block;aspect-ratio:4/3;border-radius:var(--r-media);overflow:hidden;background:var(--line)}
-.auction-card-art>*{width:100%;height:100%}
+.auction-card-art>:not(.auction-live-tag){width:100%;height:100%}
 .auction-card-art img{object-fit:cover}
 .auction-card strong{font-size:16px;line-height:1.25}
 .auction-card-meta{font-size:13px;color:var(--muted)}
