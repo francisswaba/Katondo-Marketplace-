@@ -10,13 +10,16 @@ export default function LivePlayer({ src, poster, live }: { src: string; poster?
     const element = video.current;
     if (!element) return undefined;
     setProblem('');
-    if (element.canPlayType('application/vnd.apple.mpegurl')) { element.src = src; return undefined; }
+    // Browsers may block autoplay; if they do, the viewer's play button still works.
+    const start = () => { element.play().catch(() => undefined); };
+    if (element.canPlayType('application/vnd.apple.mpegurl')) { element.src = src; element.addEventListener('loadedmetadata', start, { once: true }); return () => element.removeEventListener('loadedmetadata', start); }
     let destroyed = false;
     let hls: { destroy: () => void } | null = null;
     import('hls.js').then(({ default: Hls }) => {
       if (destroyed) return;
       if (!Hls.isSupported()) { setProblem('This browser can’t play live video. Try Chrome, Safari or the Katondo app.'); return; }
       const instance = new Hls({ lowLatencyMode: live, backBufferLength: 30 });
+      instance.on(Hls.Events.MANIFEST_PARSED, start);
       instance.on(Hls.Events.ERROR, (_event, data) => { if (data.fatal) setProblem(live ? 'The video stopped. It may be reconnecting; give it a moment.' : 'This recording couldn’t play.'); });
       instance.loadSource(src);
       instance.attachMedia(element);
