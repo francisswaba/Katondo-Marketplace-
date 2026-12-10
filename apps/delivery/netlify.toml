@@ -1,7 +1,7 @@
 # Settings for the driver and dispatch site (katondo-delivery on Netlify).
-# That site's base directory is apps/delivery, so this file is used instead of the repository's root netlify.toml.
+# That site uses apps/delivery as its package directory, so this file is used instead of the repository root netlify.toml. Commands run from the repository root.
 [build]
-  command = "npm run build"
+  command = "npm run build:delivery"
   publish = ".next"
 
 [build.environment]
