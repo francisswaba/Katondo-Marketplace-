@@ -37,7 +37,13 @@ type Capabilities = {
   viewAuctions?: boolean;
   manageAuctions?: boolean;
   viewLive?: boolean;
+  stopLive?: boolean;
+  viewLiveSettings?: boolean;
   manageLive?: boolean;
+  viewOrders?: boolean;
+  viewDelivery?: boolean;
+  manageDelivery?: boolean;
+  manageDeliveryMoney?: boolean;
   viewPayments?: boolean;
   managePayments?: boolean;
 };
@@ -391,9 +397,9 @@ export default function AdminWorkspaceClient() {
                 ? <button type="button" disabled={saving === `review-${application.id}`} onClick={() => reviewApplication(application.id, 'verified')}>Approve seller</button>
                 : <button type="button" disabled={saving === `review-${application.id}`} onClick={() => reviewApplication(application.id, 'in_review')}>Move to review</button>}<button className="danger-button" type="button" disabled={saving === `review-${application.id}`} onClick={() => reviewApplication(application.id, 'rejected')}>Decline</button></div></div>}</article>)}{applications.length === 0 && <div className="admin-empty">No seller applications are waiting for action.</div>}</div></section>}
 
-      {session.capabilities.viewSupportCases && <OrdersPanel token={user.access_token} />}
+      {session.capabilities.viewOrders && <OrdersPanel token={user.access_token} />}
       {session.capabilities.viewAuctions && <AuctionsPanel token={user.access_token} canManage={Boolean(session.capabilities.manageAuctions)} />}
-      {session.capabilities.viewLive && <LiveProviderPanel token={user.access_token} canManage={Boolean(session.capabilities.manageLive)} />}
+      {session.capabilities.viewLive && <LiveProviderPanel token={user.access_token} canManage={Boolean(session.capabilities.manageLive)} canStop={Boolean(session.capabilities.stopLive)} canSeeSettings={Boolean(session.capabilities.viewLiveSettings)} />}
       {session.capabilities.viewPayments && <PaymentsPanel token={user.access_token} canManage={Boolean(session.capabilities.managePayments)} />}
       {session.capabilities.viewSupportCases && <SupportQueuePanel token={user.access_token} canHandle={Boolean(session.capabilities.handleSupportCases)} />}
 

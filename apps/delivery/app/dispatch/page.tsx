@@ -21,6 +21,7 @@ export default function DispatchPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [denied, setDenied] = useState(false);
+  const [can, setCan] = useState({ canChange: false, canPay: false });
 
   const loadSummary = useCallback(async () => {
     try { setSummary(await api<Summary>('/api/admin/delivery/summary')); setError(''); } catch (failure) {
@@ -30,9 +31,10 @@ export default function DispatchPage() {
   useEffect(() => {
     if (!user) return undefined;
     void loadSummary();
+    api<{ canChange: boolean; canPay: boolean }>('/api/admin/delivery/me').then(setCan).catch(() => undefined);
     const timer = window.setInterval(() => { if (document.visibilityState === 'visible') void loadSummary(); }, 20_000);
     return () => window.clearInterval(timer);
-  }, [user, loadSummary, version]);
+  }, [user, loadSummary, version, api]);
 
   // Every action goes through here so lists, the open panel and the overview refresh together.
   const act = useCallback(async (path: string, body?: unknown, done?: string, method = 'POST') => {
@@ -75,9 +77,9 @@ export default function DispatchPage() {
         {error && <p className="message" role="alert">{error}</p>}
         {notice && <p className="message ok" role="status">{notice}</p>}
         {view === 'overview' && <Overview summary={summary} goJobs={goJobs} goDrivers={goDrivers} openJob={(job: Job) => setSelectedJob(job.id)} />}
-        {view === 'jobs' && <Jobs api={api} act={act} version={version} initialFilter={jobFilter} selectedId={selectedJob} onSelect={setSelectedJob} canChange />}
-        {view === 'drivers' && <Drivers api={api} act={act} version={version} initialFilter={driverFilter} canChange canPay />}
-        {selectedJob && <JobPanel api={api} act={act} version={version} id={selectedJob} onClose={() => setSelectedJob(null)} canChange />}
+        {view === 'jobs' && <Jobs api={api} act={act} version={version} initialFilter={jobFilter} selectedId={selectedJob} onSelect={setSelectedJob} canChange={can.canChange} />}
+        {view === 'drivers' && <Drivers api={api} act={act} version={version} initialFilter={driverFilter} canChange={can.canChange} canPay={can.canPay} />}
+        {selectedJob && <JobPanel api={api} act={act} version={version} id={selectedJob} onClose={() => setSelectedJob(null)} canChange={can.canChange} />}
       </main>
     </>
   );

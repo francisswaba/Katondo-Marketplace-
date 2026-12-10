@@ -9,7 +9,7 @@ type Settings = { switchedOn: boolean; provider: string; simulcastEnabled: boole
 type Stream = { id: string; title: string; status: string; sellerName: string; startedAt: string | null; endedAt: string | null; provider: string };
 
 /** Staff: choose which provider runs live video, and stop a live session that breaks the rules. */
-export default function LiveProviderPanel({ token, canManage }: { token: string; canManage: boolean }) {
+export default function LiveProviderPanel({ token, canManage, canStop, canSeeSettings }: { token: string; canManage: boolean; canStop: boolean; canSeeSettings: boolean }) {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [streams, setStreams] = useState<Stream[]>([]);
   const [message, setMessage] = useState('');
@@ -23,10 +23,10 @@ export default function LiveProviderPanel({ token, canManage }: { token: string;
   }, [token]);
   const load = useCallback(async () => {
     try {
-      setSettings(await call<Settings>('/api/admin/settings/live'));
+      if (canSeeSettings) setSettings(await call<Settings>('/api/admin/settings/live'));
       setStreams((await call<{ streams: Stream[] }>('/api/admin/live').catch(() => ({ streams: [] }))).streams);
     } catch (error) { setMessage((error as Error).message); }
-  }, [call]);
+  }, [call, canSeeSettings]);
   useEffect(() => { void load(); }, [load]);
 
   async function save(change: { provider?: string; simulcastEnabled?: boolean }) {
@@ -75,7 +75,7 @@ export default function LiveProviderPanel({ token, canManage }: { token: string;
         {streams.map((stream) => (
           <li key={stream.id}>
             <div><strong>{stream.title}</strong><p>{stream.sellerName} · {stream.status === 'live' ? 'On air' : stream.status === 'waiting' ? 'Waiting for video' : 'Ended'} · {label(stream.provider)}</p><small>{stream.startedAt ? `Started ${dateTime(stream.startedAt)}` : 'Not started'}</small></div>
-            {canManage && stream.status !== 'ended' && <div className="staff-actions"><button type="button" className="danger-button" onClick={() => void stop(stream)}>Stop</button></div>}
+            {canStop && stream.status !== 'ended' && <div className="staff-actions"><button type="button" className="danger-button" onClick={() => void stop(stream)}>Stop</button></div>}
           </li>
         ))}
         {!streams.length && <li className="admin-empty">No live sessions this week.</li>}

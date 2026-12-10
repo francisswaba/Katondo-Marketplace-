@@ -420,6 +420,12 @@ export function createDeliveryRouter(pool: Pool, authenticate: express.RequestHa
   const staffMoney = [authenticate, requireDelivery, requireAnyRole(moneyRoles)];
 
   /** The numbers and the short "needs attention" list for the dispatch overview. Never returns a full list. */
+  /** What this person may do in dispatch, so the screens only offer buttons that will work. */
+  router.get('/api/admin/delivery/me', ...staffView, (request: AuthenticatedRequest, response) => {
+    const roles = request.user!.roles;
+    response.json({ canChange: roles.some((role) => dispatchRoles.includes(role)), canPay: roles.some((role) => moneyRoles.includes(role)) });
+  });
+
   router.get('/api/admin/delivery/summary', ...staffView, async (_request, response) => {
     const [counts, today, week, drivers, money, attention] = await Promise.all([
       pool.query(`SELECT status, COUNT(*)::int AS count FROM delivery_jobs GROUP BY status`),
