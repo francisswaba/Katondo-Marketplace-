@@ -1,4 +1,4 @@
-import { BottomNav, SiteHeader } from '../../../components/SiteChrome';
+import SellerPage from '../../../components/SellerPage';
 import SellerListingsClient from './SellerListingsClient';
 import { getFeatures } from '../../../lib/catalogue';
 
@@ -7,10 +7,6 @@ export const metadata = { title: 'Your listings | Katondo', robots: { index: fal
 export default async function SellerListingsPage() {
   const features = await getFeatures();
   return (
-    <>
-      <SiteHeader />
-      <main className="shell orders-page"><SellerListingsClient auctions={Boolean(features.auctions)} /></main>
-      <BottomNav active="sell" />
-    </>
+    <SellerPage active="listings"><SellerListingsClient auctions={Boolean(features.auctions)} /></SellerPage>
   );
 }

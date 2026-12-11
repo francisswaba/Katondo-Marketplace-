@@ -45,7 +45,7 @@ export default function SellerListingsClient({ auctions = false }: { auctions?: 
 
   if (checked && !user) return <div className="orders-empty"><h1>Your listings</h1><p>Sign in to manage your listings.</p><button className="button-primary" type="button" onClick={() => signIn('/sell/listings')}>Sign in</button></div>;
   if (!data) return <div className="orders-empty"><h1>Your listings</h1><p>{flash?.text || 'Loading…'}</p></div>;
-  if (!data.seller) return <div className="orders-empty"><h1>Your listings</h1><p>Apply to sell to start listing items.</p><a className="button-primary" href="/sell">Apply to sell</a></div>;
+  if (!data.seller) return <div className="orders-empty"><h1>Your listings</h1><p>Apply to sell to start listing items.</p><a className="button-primary" href="/sell/apply">Apply to sell</a></div>;
 
   const verified = data.seller.verificationStatus === 'verified';
   const shown = data.listings.filter((listing) => filter === 'all'

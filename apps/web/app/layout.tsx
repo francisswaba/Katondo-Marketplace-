@@ -4,6 +4,7 @@ import './pages.css';
 import './account.css';
 import './release.css';
 import './page-overrides.css';
+import './seller.css';
 import { fallbackMarket } from '../lib/market';
 import PolicyGate from '../components/PolicyGate';
 

@@ -1,15 +1,34 @@
-import { useCallback, useState } from 'react';
-import { Text, View } from 'react-native';
+import { useCallback, useContext, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import type { FeatureFlags } from '@katondo/contracts';
 import Screen from '../../components/Screen';
 import { fetchJson, useTheme } from '../../components/kit';
 import { Button, H1, H2, LinkRow, Notice, P, go, openWeb } from '../../components/ui';
 import { signInAvailable, useAuth } from '../../lib/auth';
+import { SellingTabContext, switchTo } from '../../lib/mode';
 
 type Account = { account: { displayName?: string; email?: string; roles: string[]; status?: string } };
 
+/** Buying or selling: the one place to change mode, at the top of You in both modes. */
+function ModeSwitch({ selling }: { selling: boolean }) {
+  const { theme } = useTheme();
+  const option = (label: string, on: boolean, onPress: () => void) => (
+    <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress}
+      style={{ flex: 1, minHeight: 46, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? theme.surface : 'transparent', shadowColor: '#000', shadowOpacity: on ? 0.12 : 0, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: on ? 2 : 0 }}>
+      <Text style={{ color: on ? theme.ink : theme.muted, fontSize: 16, fontWeight: on ? '700' : '600' }}>{label}</Text>
+    </Pressable>
+  );
+  return (
+    <View accessibilityLabel="I’m here to" style={{ flexDirection: 'row', gap: 4, padding: 4, borderRadius: 14, backgroundColor: theme.line, marginTop: 16 }}>
+      {option('Buying', !selling, () => { if (selling) switchTo('buying'); })}
+      {option('Selling', selling, () => { if (!selling) switchTo('selling'); })}
+    </View>
+  );
+}
+
 export default function YouScreen() {
+  const selling = useContext(SellingTabContext);
   const { theme } = useTheme();
   const { signedIn, ready, signIn, signOut, api, name, email, counts, error } = useAuth();
   const [account, setAccount] = useState<Account['account'] | null>(null);
@@ -46,25 +65,29 @@ export default function YouScreen() {
         <View>
           <H1>{account?.displayName || name ? `Hello, ${(account?.displayName || name || '').split(' ')[0]}` : 'Your account'}</H1>
           {(account?.email || email) ? <P muted>{account?.email || email}</P> : null}
-          <Button label="Sign out" kind="quiet" onPress={() => void signOut()} style={{ marginTop: 16 }} />
+          {signedIn && <ModeSwitch selling={selling} />}
           {account?.status === 'pending_deletion' && <Notice tone="error">Your account is closing. Open Settings to restore it.</Notice>}
         </View>
       )}
 
-      <H2>Buying</H2>
-      <LinkRow label="Browse everything" onPress={() => go('/browse')} />
-      {features?.live && <LinkRow label="Live now" detail="Sellers showing items on camera" onPress={() => go('/live')} />}
-      {features?.auctions && <LinkRow label="Auctions" detail="Bid before the clock runs out" onPress={() => go('/auctions')} />}
-      {signedIn && <LinkRow label="Notifications" badge={counts.notifications} onPress={() => go('/notifications')} />}
-      {signedIn && <LinkRow label="Your orders" detail="Orders in progress and purchase history" onPress={() => go('/orders')} />}
-      {signedIn && <LinkRow label="Messages" badge={counts.unread} onPress={() => go('/messages')} />}
-
-      <H2>Selling</H2>
-      <LinkRow label={seller?.status === 'verified' ? 'Sell something' : 'Start selling'} detail={sellerText} onPress={() => go(seller?.status === 'verified' || seller?.status === 'pending' || seller?.status === 'in_review' ? '/sell/studio' : '/sell')} />
-      {signedIn && seller && <LinkRow label="Your listings" detail="Price, stock, hide or show" onPress={() => go('/sell/listings')} />}
-      {signedIn && seller && <LinkRow label="Sales and delivery" detail={features?.payments ? 'Orders to handle, sales history, getting paid' : 'Orders to handle, sales history'} onPress={() => go('/sell/orders')} />}
-      {signedIn && features?.live && seller?.status === 'verified' && <LinkRow label="Go live" detail="Show your items on camera" onPress={() => go('/sell/live')} />}
-      {signedIn && seller !== undefined && <LinkRow label="Seller application" onPress={() => go('/sell')} />}
+      {selling ? <>
+        <H2>Selling</H2>
+        <LinkRow label="Today" detail="Orders to confirm and your shop at a glance" onPress={() => go('/today')} />
+        <LinkRow label="Orders" detail="Confirm, mark ready, sales history" onPress={() => go('/sales')} />
+        <LinkRow label="Your listings" detail="Price, stock, hide or show" onPress={() => go('/my-listings')} />
+        <LinkRow label="Delivery, pickup and payouts" detail="Where buyers collect, your delivery fee" onPress={() => go('/sell/orders')} />
+        {features?.live && seller?.status === 'verified' && <LinkRow label="Go live" detail="Show your items on camera" onPress={() => go('/sell/live')} />}
+        {seller !== undefined && <LinkRow label="Seller application" onPress={() => go('/sell')} />}
+      </> : <>
+        <H2>Buying</H2>
+        <LinkRow label="Browse everything" onPress={() => go('/browse')} />
+        {features?.live && <LinkRow label="Live now" detail="Sellers showing items on camera" onPress={() => go('/live')} />}
+        {features?.auctions && <LinkRow label="Auctions" detail="Bid before the clock runs out" onPress={() => go('/auctions')} />}
+        {signedIn && <LinkRow label="Notifications" badge={counts.notifications} onPress={() => go('/notifications')} />}
+        {signedIn && <LinkRow label="Your purchases" detail="Orders in progress and purchase history" onPress={() => go('/orders')} />}
+        {signedIn && <LinkRow label="Messages" badge={counts.unread} onPress={() => go('/messages')} />}
+        <LinkRow label={seller ? 'Seller centre' : 'Start selling'} detail={seller ? 'Switch to selling: orders, listings, delivery' : sellerText} onPress={() => (seller ? switchTo('selling') : go('/sell'))} />
+      </>}
 
       <H2>Help and account</H2>
       <LinkRow label="Help and complaints" onPress={() => go('/help')} />

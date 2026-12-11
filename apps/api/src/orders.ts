@@ -355,6 +355,43 @@ export function createOrdersRouter(pool: Pool, authenticate: express.RequestHand
     }
   });
 
+  /**
+   * Everything the Seller centre's "Today" page, the header's Seller centre button and the app's
+   * selling tabs need, in one request. `shop: null` means this account has no shop, which the
+   * website and app say plainly (orders only show for the account that owns the shop).
+   */
+  router.get('/api/seller/overview', authenticate, async (request: AuthenticatedRequest, response) => {
+    try {
+      const userId = await findPlatformUserId(pool, request.user!);
+      const shop = userId ? (await pool.query(`SELECT id, display_name, verification_status FROM sellers WHERE user_id = $1`, [userId])).rows[0] : undefined;
+      const signedInAs = request.user?.email ?? null;
+      if (!shop) return void response.json({ signedInAs, shop: null, toConfirm: [], counts: { toConfirm: 0, inProgress: 0 }, monthMinor: 0, currency: market.currency });
+      const [pending, counts, listings] = await Promise.all([
+        pool.query(`
+          SELECT ${listColumns}, o.created_at + INTERVAL '3 days' AS confirm_by FROM orders o JOIN sellers s ON s.id = o.seller_id
+          WHERE o.seller_id = $1 AND o.reference IS NOT NULL AND o.status = 'pending' ORDER BY o.created_at ASC LIMIT 20`, [shop.id]),
+        pool.query(`
+          SELECT COUNT(*) FILTER (WHERE status = 'pending')::int AS to_confirm,
+                 COUNT(*) FILTER (WHERE status = ANY($2::text[]) AND status NOT IN ('awaiting_payment', 'pending'))::int AS in_progress,
+                 COALESCE(SUM(items_total_minor) FILTER (WHERE status = 'completed' AND completed_at >= date_trunc('month', NOW())), 0)::bigint AS month_minor
+          FROM orders WHERE seller_id = $1 AND reference IS NOT NULL`, [shop.id, openStatuses]),
+        pool.query(`SELECT COUNT(*)::int AS on_sale FROM listings WHERE seller_id = $1 AND status = 'published' AND quantity > 0`, [shop.id]),
+      ]);
+      const row = counts.rows[0];
+      response.json({
+        signedInAs,
+        shop: { id: shop.id, name: shop.display_name, status: shop.verification_status, onSale: listings.rows[0].on_sale },
+        toConfirm: pending.rows.map((order) => ({ ...mapListRow(order), confirmBy: order.confirm_by.toISOString() })),
+        counts: { toConfirm: row.to_confirm, inProgress: row.in_progress },
+        monthMinor: Number(row.month_minor),
+        currency: market.currency,
+      });
+    } catch (error) {
+      console.error('Seller overview failed', error);
+      response.status(503).json({ error: 'Your shop is temporarily unavailable.' });
+    }
+  });
+
   router.get('/api/seller/sales-summary', authenticate, async (request: AuthenticatedRequest, response) => {
     try {
       const userId = await findPlatformUserId(pool, request.user!);

@@ -16,6 +16,8 @@ export default function AuthControl({ support }: { support: boolean }) {
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const id = useId();
+  const [selling, setSelling] = useState(false);
+  useEffect(() => { setSelling(window.location.pathname.startsWith('/sell')); }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -43,9 +45,18 @@ export default function AuthControl({ support }: { support: boolean }) {
       <button ref={button} type="button" className="auth-avatar" aria-label="Your account" aria-expanded={open} aria-controls={id} onClick={() => setOpen((value) => !value)}>{initial}</button>
       <div id={id} className="menu-panel" data-open={open} hidden={!open}>
         <div className="menu-who"><strong>{name || 'Your account'}</strong>{email && <small>{email}</small>}</div>
+        <div className="mode-switch" role="group" aria-label="I’m here to">
+          <a href="/" aria-current={selling ? undefined : 'true'}>Buying</a>
+          <a href="/sell" aria-current={selling ? 'true' : undefined}>Selling</a>
+        </div>
+        {selling ? <>
+          <Link href="/sell/orders">Shop orders</Link>
+          <Link href="/sell/listings">Your listings</Link>
+        </> : <>
+          <Link href="/orders">Your purchases</Link>
+          <Link href="/saved">Saved items</Link>
+        </>}
         <Link href="/account">Account settings</Link>
-        <Link href="/orders">Your orders</Link>
-        <Link href="/sell/listings">Your listings</Link>
         {support && <Link href="/help">Help and complaints</Link>}
         <button type="button" className="menu-signout" onClick={() => void getUserManager()?.signoutRedirect()}>Sign out</button>
       </div>

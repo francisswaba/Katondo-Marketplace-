@@ -5,6 +5,7 @@ import NotificationsBell from './NotificationsBell';
 import { getFeatures } from '../lib/catalogue';
 import ThemeToggle from './ThemeToggle';
 import AuthControl from './AuthControl';
+import { SellerCentreButton } from './SellerChrome';
 
 type NavKey = 'home' | 'browse' | 'sell' | 'messages' | 'account';
 
@@ -44,8 +45,8 @@ export async function SiteHeader({ query = '', live = false }: { query?: string;
         {features.messaging && <a href="/messages" className="messages-link">Messages<MessagesBadge /></a>}
         <a href="/saved">Saved</a>
         {features.checkout && <a href="/cart" className="messages-link">Cart<CartBadge /></a>}
-        <a className="button-quiet" href="/sell/studio">Sell an item</a>
       </nav>
+      <SellerCentreButton />
       {features.checkout && <a href="/cart" className="header-cart" aria-label="Cart"><Icon name="cart" /><CartBadge /></a>}
       <NotificationsBell />
       <ThemeToggle />
@@ -59,7 +60,7 @@ export async function BottomNav({ active }: { active: NavKey }) {
   const items: { key: NavKey; href: string; label: string }[] = [
     { key: 'home', href: '/', label: 'Home' },
     { key: 'browse', href: '/browse', label: 'Browse' },
-    { key: 'sell', href: '/sell/studio', label: 'Sell' },
+    { key: 'sell', href: '/sell', label: 'Sell' },
     ...(features.messaging ? [{ key: 'messages' as const, href: '/messages', label: 'Messages' }] : []),
     { key: 'account', href: '/account', label: 'Account' },
   ];
@@ -84,7 +85,7 @@ export async function SiteFooter({ countryName }: { countryName: string }) {
       <p>Buy and sell with people and businesses across {countryName}.</p>
       <nav aria-label="Footer">
         {features.support && <a href="/help">Help and complaints</a>}
-        <a href="/sell">Become a seller</a>
+        <a href="/sell/apply">Become a seller</a>
         <a href="/account">Account settings</a>
         <a href="/admin">Katondo team</a>
         <a href="/privacy">Privacy notice</a>

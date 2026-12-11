@@ -99,7 +99,7 @@ export default function SellerOnboardingClient() {
       setMessage('Sign-in is not configured for this environment.');
       return;
     }
-    await manager.signinRedirect({ state: { returnTo: '/sell' } });
+    await manager.signinRedirect({ state: { returnTo: '/sell/apply' } });
   }
 
   async function signOut() {

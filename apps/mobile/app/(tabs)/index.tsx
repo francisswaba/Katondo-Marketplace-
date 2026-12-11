@@ -3,6 +3,9 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import { router } from 'expo-router';
 import { focusedTypeIds, productTypes, type CatalogueResponse, type FeatureFlags } from '@katondo/contracts';
 import { recordConversion, useVariant } from '../../lib/experiments';
+import { sellerBand, switchTo } from '../../lib/mode';
+import { useAuth } from '../../lib/auth';
+import type { SellerOverview } from '@katondo/contracts';
 import AccountButton from '../../components/AccountButton';
 import ListingTile from '../../components/ListingTile';
 import { go } from '../../components/ui';
@@ -22,6 +25,10 @@ export default function MarketplaceHome() {
   const typeChoice = useVariant('home_category_choices', { exposeOnRender: true });
   const shownTypes = typeChoice === 'focused' ? productTypes.filter((type) => (focusedTypeIds as readonly string[]).includes(type.id)) : productTypes;
   useEffect(() => { void fetchJson<FeatureFlags>('/api/features').then(setFeatures); }, []);
+  const band = sellerBand(isDark);
+  const { signedIn, api } = useAuth();
+  const [toConfirm, setToConfirm] = useState(0);
+  useEffect(() => { if (signedIn) api<SellerOverview>('/api/seller/overview').then((value) => setToConfirm(value.counts.toConfirm)).catch(() => setToConfirm(0)); }, [signedIn, api]);
   const countryName = catalogue?.market.countryName || process.env.EXPO_PUBLIC_DEPLOYMENT_COUNTRY_NAME || 'Zambia';
   const locale = catalogue?.market.locale || process.env.EXPO_PUBLIC_DEFAULT_LOCALE || 'en-ZM';
   const listings = catalogue?.listings ?? [];
@@ -45,6 +52,11 @@ export default function MarketplaceHome() {
             <Text style={s.brand}>katondo</Text>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Pressable accessibilityRole="button" accessibilityLabel={toConfirm ? `Sell: ${toConfirm} order to confirm` : 'Sell'} onPress={() => switchTo('selling')}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 12, borderRadius: 18, backgroundColor: band.band }}>
+              <Text style={{ color: band.on, fontSize: 13, fontWeight: '700' }}>Sell</Text>
+              {toConfirm > 0 && <View style={{ minWidth: 18, height: 18, paddingHorizontal: 4, borderRadius: 9, backgroundColor: band.accent, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: band.onAccent, fontSize: 11, fontWeight: '800' }}>{toConfirm}</Text></View>}
+            </Pressable>
             <ThemeSwitch theme={theme} isDark={isDark} />
             <AccountButton theme={theme} isDark={isDark} />
           </View>

@@ -503,3 +503,18 @@ export function parseStaffNumber(input: string): StaffNumberCheck {
 }
 
 export * from './experiments.js';
+
+/* ---------- Seller centre ---------- */
+
+/** GET /api/seller/overview: the Seller centre's Today page, header button and app tabs. */
+export type SellerOverview = {
+  signedInAs: string | null;
+  shop: null | { id: string; name: string; status: string; onSale: number };
+  toConfirm: Array<{
+    id: string; reference: string; title: string; quantity: number; totalMinor: number; currency: string;
+    buyerName: string | null; fulfilment: string; paymentMethod: string; createdAt: string; confirmBy: string;
+  }>;
+  counts: { toConfirm: number; inProgress: number };
+  monthMinor: number;
+  currency: string;
+};

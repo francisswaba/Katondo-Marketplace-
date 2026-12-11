@@ -1,42 +1,33 @@
 'use client';
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { apiUrl } from '../../../lib/catalogue';
-import { money, openStatuses, sellerStatusLabels, type OrderSummary } from '../../../lib/orders';
-import LocationPicker, { type Pin } from '../../../components/LocationPicker';
-import { useSignedInUser } from '../../../lib/useSignedInUser';
+import { money, sellerStatusLabels, type OrderSummary } from '../../../lib/orders';
+import { useSellerOverview } from '../../../lib/sellerOverview';
 import { OrderList } from '../../orders/OrdersClient';
-import PayoutSettings from './PayoutSettings';
+import { ConfirmOrderCard, NoShop } from '../SellerToday';
 
-type Delivery = { offers: boolean; area: string; feeMinor: number; minDays: number; maxDays: number };
-type Pickup = { address: string; phone: string; pin: Pin | null; landmark: string };
 type Summary = { currency: string; completed: number; completedMinor: number; monthCompleted: number; monthMinor: number; open: number; cancelled: number };
+type Tab = 'todo' | 'moving' | 'history';
 
-export default function SellerOrdersClient({ payments = false }: { payments?: boolean }) {
-  const { user, checked, api, signIn } = useSignedInUser();
+const moving = ['ready_for_collection', 'dispatched', 'paid'];
+const done = ['completed', 'cancelled', 'refunded'];
+
+/** Seller centre → Orders: what to confirm or get ready, what is on its way, and the history. */
+export default function SellerOrdersClient() {
+  const { overview, user, checked, api, signIn } = useSellerOverview();
   const [orders, setOrders] = useState<OrderSummary[] | null>(null);
-  const [delivery, setDelivery] = useState<Delivery | null>(null);
-  const [fee, setFee] = useState('');
+  const [summary, setSummary] = useState<Summary | null>(null);
+  const [tab, setTab] = useState<Tab>('todo');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
-  const [summary, setSummary] = useState<Summary | null>(null);
-  const [pickup, setPickup] = useState<Pickup | null>(null);
-  const [pickupMessage, setPickupMessage] = useState('');
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
     if (!user) return;
     api<{ orders: OrderSummary[] }>('/api/seller/orders').then((payload) => setOrders(payload.orders)).catch((failure: Error) => setError(failure.message));
     api<{ summary: Summary | null }>('/api/seller/sales-summary').then((payload) => setSummary(payload.summary)).catch(() => setSummary(null));
-    api<{ delivery: Delivery }>('/api/seller/delivery').then((payload) => { setDelivery(payload.delivery); setFee(payload.delivery.feeMinor ? String(payload.delivery.feeMinor / 100) : ''); }).catch(() => setDelivery(null));
-    api<{ pickup: Pickup }>('/api/seller/pickup').then((payload) => setPickup(payload.pickup)).catch(() => setPickup(null));
-  }, [user, api]);
-
-  async function savePickup(event: FormEvent) {
-    event.preventDefault();
-    if (!pickup) return;
-    setPickupMessage('');
-    try { await api('/api/seller/pickup', { method: 'PUT', body: pickup }); setPickupMessage('Saved. Drivers and buyers collecting from you will see this place.'); } catch (failure) { setPickupMessage((failure as Error).message); }
-  }
+  }, [user, api, reload]);
 
   async function downloadHistory() {
     if (!user) return;
@@ -48,26 +39,25 @@ export default function SellerOrdersClient({ payments = false }: { payments?: bo
     URL.revokeObjectURL(url);
   }
 
-  async function saveDelivery(event: FormEvent) {
-    event.preventDefault();
-    if (!delivery) return;
-    setMessage(''); setError('');
-    try {
-      await api('/api/seller/delivery', { method: 'PUT', body: { ...delivery, feeMinor: Math.round(Number(fee.replace(/[^\d.]/g, '') || 0) * 100) } });
-      setMessage(delivery.offers ? 'Saved. Buyers can now choose delivery from you.' : 'Saved. Buyers will collect from you.');
-    } catch (failure) { setError((failure as Error).message); }
-  }
+  if (checked && !user) return <div className="orders-empty"><h1>Orders</h1><p>Sign in to see your shop’s orders.</p><button className="button-primary" type="button" onClick={() => signIn('/sell/orders')}>Sign in</button></div>;
+  if (overview === null) return <NoShop signedInAs={null} />;
+  if (overview && !overview.shop) return <NoShop signedInAs={overview.signedInAs} />;
+  if (!orders || !overview) return <div className="orders-empty"><h1>Orders</h1><p>{error || 'Loading…'}</p></div>;
 
-  if (checked && !user) return <div className="orders-empty"><h1>Sales</h1><p>Sign in to see your shop’s orders.</p><button className="button-primary" type="button" onClick={() => signIn('/sell/orders')}>Sign in</button></div>;
-  if (!orders) return <div className="orders-empty"><h1>Sales</h1><p>{error || 'Loading…'}</p></div>;
-
-  const open = orders.filter((order) => openStatuses.includes(order.status));
-  const past = orders.filter((order) => !openStatuses.includes(order.status));
-  const waiting = orders.filter((order) => order.status === 'pending').length;
+  const pendingCards = overview.toConfirm;
+  const getReady = orders.filter((order) => order.status === 'confirmed');
+  const onTheWay = orders.filter((order) => moving.includes(order.status));
+  const past = orders.filter((order) => done.includes(order.status));
+  const todoCount = pendingCards.length + getReady.length;
+  const tabs: Array<{ id: Tab; label: string }> = [
+    { id: 'todo', label: `To do${todoCount ? ` (${todoCount})` : ''}` },
+    { id: 'moving', label: `On the way${onTheWay.length ? ` (${onTheWay.length})` : ''}` },
+    { id: 'history', label: 'History' },
+  ];
 
   return (
     <div className="orders-wrap">
-      <div className="page-head-row"><h1>Sales</h1><a className="text-link" href="/sell/listings">Your listings</a></div>
+      <div className="page-head-row"><h1>Orders</h1></div>
       {summary && summary.completed + summary.open > 0 && (
         <div className="history-stats" aria-label="Sales summary">
           <div><strong>{money(summary.monthMinor, summary.currency)}</strong><span>sold this month ({summary.monthCompleted} order{summary.monthCompleted === 1 ? '' : 's'})</span></div>
@@ -75,45 +65,31 @@ export default function SellerOrdersClient({ payments = false }: { payments?: bo
           <div><strong>{summary.open}</strong><span>in progress</span></div>
         </div>
       )}
-      {waiting > 0 && <p className="order-placed"><strong>{waiting} new {waiting === 1 ? 'order needs' : 'orders need'} confirming.</strong> Orders you don’t confirm within 3 days are cancelled automatically.</p>}
-      {!orders.length && <p className="orders-lede">No orders yet. When someone buys from your shop, it appears here and you get an email.</p>}
-      {open.length > 0 && <><h2>To do</h2><OrderList orders={open} labels={sellerStatusLabels} showBuyer /></>}
-      {past.length > 0 && (
-        <>
-          <div className="page-head-row"><h2>Sales history</h2><button type="button" className="button-quiet" onClick={downloadHistory}>Download (CSV)</button></div>
-          <OrderList orders={past} labels={sellerStatusLabels} showBuyer />
-        </>
-      )}
+      <div className="seller-tabs" role="tablist" aria-label="Orders">
+        {tabs.map((item) => <button key={item.id} type="button" role="tab" aria-selected={tab === item.id} onClick={() => setTab(item.id)}>{item.label}</button>)}
+      </div>
+      {message && <p className="studio-message success" role="status">{message}</p>}
+      {error && <p className="studio-message error" role="alert">{error}</p>}
 
-      {payments && <PayoutSettings api={api} />}
-      {delivery && (
-        <form className="cart-seller delivery-settings" onSubmit={saveDelivery}>
-          <h2>Delivery</h2>
-          <p className="orders-lede">Buyers can always collect from you. If you also deliver, say where and what you charge; the fee is added to their order.</p>
-          <label className="policy-check"><input type="checkbox" checked={delivery.offers} onChange={(event) => setDelivery({ ...delivery, offers: event.target.checked })} /><span>I deliver</span></label>
-          {delivery.offers && (
-            <div className="delivery-fields">
-              <label className="checkout-field">Where you deliver<input required minLength={3} maxLength={200} value={delivery.area} onChange={(event) => setDelivery({ ...delivery, area: event.target.value })} placeholder="Lusaka, within 15 km of Woodlands" /></label>
-              <label className="checkout-field">Delivery fee (ZMW)<input required inputMode="decimal" value={fee} onChange={(event) => setFee(event.target.value)} placeholder="50" /></label>
-              <label className="checkout-field">Days, from<input required type="number" min={0} max={60} value={delivery.minDays} onChange={(event) => setDelivery({ ...delivery, minDays: Number(event.target.value) })} /></label>
-              <label className="checkout-field">to<input required type="number" min={0} max={60} value={delivery.maxDays} onChange={(event) => setDelivery({ ...delivery, maxDays: Number(event.target.value) })} /></label>
-            </div>
-          )}
-          {message && <p className="studio-message success" role="status">{message}</p>}
-          {error && <p className="studio-message error" role="alert">{error}</p>}
-          <button type="submit" className="button-primary">Save delivery settings</button>
-        </form>
+      {tab === 'todo' && (
+        <div role="tabpanel" className="seller-tabpanel">
+          {todoCount === 0 && <p className="orders-lede">Nothing to do right now. New orders show here, and we email you.</p>}
+          {pendingCards.length > 0 && <h2>Confirm these</h2>}
+          {pendingCards.map((order) => <ConfirmOrderCard key={order.id} order={order} api={api} onDone={(text) => { setMessage(text); setReload((value) => value + 1); }} />)}
+          {getReady.length > 0 && <><h2>Get these ready</h2><p className="orders-lede">Open an order to mark it ready to collect, or sent.</p><OrderList orders={getReady} labels={sellerStatusLabels} showBuyer /></>}
+          {pendingCards.length > 0 && <p className="orders-lede">Confirming tells the buyer you have it. Orders you don’t confirm within 3 days are cancelled and the buyer is told.</p>}
+        </div>
       )}
-      {pickup && (
-        <form className="cart-seller delivery-settings" onSubmit={savePickup}>
-          <h2>Where goods are collected from</h2>
-          <p className="summary-small">Drivers and buyers use this to find you. Add a pin if you can; typing a landmark works too.</p>
-          <label className="checkout-field">Address or area<input maxLength={500} value={pickup.address} onChange={(event) => setPickup({ ...pickup, address: event.target.value })} placeholder="Shop 4, Manda Hill Mall" /></label>
-          <label className="checkout-field">Phone for the driver<input inputMode="tel" maxLength={30} value={pickup.phone} onChange={(event) => setPickup({ ...pickup, phone: event.target.value })} placeholder="097 123 4567" /></label>
-          <LocationPicker pin={pickup.pin} landmark={pickup.landmark} onChange={(pin, landmark) => setPickup((current) => (current ? { ...current, pin, landmark } : current))} sharedWith="buyers who collect from you and drivers who collect for you" />
-          {pickupMessage && <p className="studio-message success" role="status">{pickupMessage}</p>}
-          <button type="submit" className="button-quiet">Save pickup place</button>
-        </form>
+      {tab === 'moving' && (
+        <div role="tabpanel" className="seller-tabpanel">
+          {onTheWay.length ? <OrderList orders={onTheWay} labels={sellerStatusLabels} showBuyer /> : <p className="orders-lede">Nothing on its way.</p>}
+        </div>
+      )}
+      {tab === 'history' && (
+        <div role="tabpanel" className="seller-tabpanel">
+          {past.length ? <OrderList orders={past} labels={sellerStatusLabels} showBuyer /> : <p className="orders-lede">No finished orders yet.</p>}
+          {past.length > 0 && <button type="button" className="button-quiet" onClick={() => void downloadHistory()}>Download sales history (CSV)</button>}
+        </div>
       )}
     </div>
   );

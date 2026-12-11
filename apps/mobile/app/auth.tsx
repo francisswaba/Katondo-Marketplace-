@@ -19,7 +19,7 @@ export default function AuthReturn() {
     if (!signedIn) return;
     if (router.canGoBack()) { leave(); return; }
     api<{ account: { roles?: string[]; policiesRequired?: boolean } }>('/api/account/settings')
-      .then(({ account }) => leave(!account.policiesRequired && account.roles?.some((role) => role === 'individual_seller' || role === 'business_seller') ? '/sell' : undefined))
+      .then(({ account }) => leave(!account.policiesRequired && account.roles?.some((role) => role === 'individual_seller' || role === 'business_seller') ? '/today' : undefined))
       .catch(() => leave());
   }, [signedIn, api]);
   // If sign-in doesn't finish quickly, don't leave the person on a blank screen.

@@ -1,0 +1,110 @@
+/* ---------- Selling mode (Seller centre) ----------
+   A dark green bar and tab bar so nobody mistakes the Seller centre for the shop front.
+   Uses the brand tokens; --seller-band stays green in dark mode too, so the two modes never look alike. */
+:root { --seller-band: #073b2b; --seller-band-line: #1d5a45; --seller-on: #eef6f2; --seller-on-muted: #b9d4c7; --seller-accent: #34c48d; }
+:root[data-theme="dark"] { --seller-band: #0c2e22; --seller-band-line: #1f4d3d; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --seller-band: #0c2e22; --seller-band-line: #1f4d3d; } }
+
+.seller-header {
+  position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px;
+  min-height: 72px; padding: 8px max(32px, calc((100% - 1216px) / 2)); background: var(--seller-band); color: var(--seller-on);
+}
+.seller-header .brand { color: var(--seller-on); }
+.seller-header .brand-mark { color: var(--seller-on); }
+.seller-chip { padding: 4px 10px; border-radius: 999px; background: var(--seller-accent); color: #062a1e; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.seller-nav { display: flex; flex-wrap: wrap; gap: 4px; flex: 1 1 auto; }
+.seller-nav a { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border-radius: 10px; color: var(--seller-on-muted); font-size: 15px; font-weight: 600; text-decoration: none; }
+.seller-nav a:hover { color: #fff; background: rgba(255, 255, 255, .08); }
+.seller-nav a[aria-current="page"] { color: #fff; background: rgba(255, 255, 255, .14); }
+.seller-count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--seller-accent); color: #062a1e; font-size: 12px; font-weight: 800; line-height: 1; }
+.seller-add { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: var(--r); background: #fff; color: #073b2b; font-size: 15px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.seller-add svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; }
+.seller-switch { color: var(--seller-on-muted); font-size: 14px; font-weight: 600; white-space: nowrap; }
+.seller-switch:hover { color: #fff; }
+.seller-header .theme-toggle { color: var(--seller-on); border-color: var(--seller-band-line); background: transparent; }
+.seller-header .auth-avatar { border-color: var(--seller-accent); }
+.seller-main { padding-top: 40px; padding-bottom: 64px; }
+
+/* The shop front's way in to selling */
+.seller-entry { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border-radius: 999px; background: var(--seller-band); color: var(--seller-on); font-size: 14px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.seller-entry:hover { background: #0a4d38; }
+.seller-entry-slot { display: inline-block; width: 120px; }
+
+/* Buying / Selling switch in the account menu */
+.mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin: 4px 8px 8px; border-radius: var(--r); background: var(--paper); border: 1px solid var(--line); }
+.menu-panel .mode-switch a { display: grid; place-items: center; min-height: 38px; padding: 0 8px; border-radius: 9px; color: var(--muted); font-size: 14px; font-weight: 600; }
+.menu-panel .mode-switch a[aria-current="true"] { background: var(--surface); color: var(--ink); font-weight: 700; box-shadow: 0 1px 3px rgba(16, 20, 18, .14); }
+.menu-panel .mode-switch a[aria-current="true"]:hover { background: var(--surface); }
+
+/* Today */
+.seller-today { display: grid; gap: 32px; }
+.seller-today-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px; }
+.seller-today-head p { margin: 0 0 6px; color: var(--muted); font-size: 15px; overflow-wrap: anywhere; }
+.seller-today-head strong { color: var(--ink); }
+.seller-today-head h1 { margin: 0; font: 800 clamp(32px, 5vw, 44px)/1.05 var(--display); letter-spacing: -.035em; }
+.seller-today-head a { color: var(--green); font-weight: 600; font-size: 15px; }
+.seller-panel { display: grid; gap: 16px; padding: 24px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--line); }
+.seller-panel-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 16px; }
+.seller-panel-head h2, .seller-links h2 { margin: 0; font: 700 22px var(--display); letter-spacing: -.02em; }
+.seller-panel-head span { color: var(--muted); font-size: 14px; }
+.seller-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.seller-stats div { display: grid; gap: 4px; padding: 20px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--line); }
+.seller-stats strong { font: 800 30px var(--rounded); letter-spacing: -.03em; color: var(--malachite); font-variant-numeric: tabular-nums; }
+.seller-stats span { color: var(--muted); font-size: 14px; }
+.seller-links { display: grid; gap: 16px; }
+.seller-links > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.seller-links a { display: grid; gap: 6px; align-content: start; padding: 20px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--line); color: var(--ink); text-decoration: none; }
+.seller-links a:hover { border-color: var(--malachite); }
+.seller-links a strong { display: flex; align-items: center; gap: 8px; font-size: 16px; }
+.seller-links a span { color: var(--muted); font-size: 14px; }
+
+/* An order to confirm */
+.confirm-card { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 16px; border-radius: var(--r); background: var(--malachite-pale); }
+.confirm-main { flex: 1 1 320px; display: grid; gap: 4px; min-width: 0; }
+.confirm-title { color: var(--ink); font-size: 17px; font-weight: 700; text-decoration: none; }
+.confirm-title:hover { text-decoration: underline; }
+.confirm-meta { color: var(--muted); font-size: 14px; }
+.confirm-deadline { color: var(--green); font-size: 14px; font-weight: 700; }
+.confirm-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.confirm-decline { flex: 1 1 100%; display: grid; gap: 8px; }
+.confirm-decline label { display: grid; gap: 6px; font-size: 14px; font-weight: 600; }
+.confirm-decline textarea { min-height: 64px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); color: var(--ink); font: 15px var(--sans); }
+.danger-text { color: var(--danger); }
+.confirm-card .studio-message { flex: 1 1 100%; margin: 0; }
+
+/* No shop on this account */
+.no-shop { max-width: 640px; display: grid; gap: 16px; padding: 32px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--line); }
+.no-shop h1 { margin: 0; font: 800 30px/1.1 var(--display); letter-spacing: -.03em; }
+.no-shop p { margin: 0; color: var(--ink); font-size: 16px; line-height: 1.55; overflow-wrap: anywhere; }
+.no-shop .no-shop-note { color: var(--muted); font-size: 14px; }
+
+/* Orders tabs */
+.seller-tabs { display: inline-grid; grid-auto-flow: column; gap: 4px; padding: 4px; margin: 8px 0 16px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--line); }
+.seller-tabs button { min-height: 40px; padding: 0 16px; border: 0; border-radius: 9px; background: none; color: var(--muted); font: 600 14px var(--sans); cursor: pointer; }
+.seller-tabs button[aria-selected="true"] { background: var(--malachite-pale); color: var(--ink); font-weight: 700; }
+.seller-tabpanel { display: grid; gap: 12px; }
+.seller-tabpanel h2 { margin: 8px 0 0; font-size: 18px; }
+.seller-tabpanel > .button-quiet { justify-self: start; }
+
+/* Selling mode's tab bar on a phone */
+@media (max-width: 760px) {
+  .seller-header { gap: 8px 12px; padding: 8px 16px; min-height: 60px; }
+  .seller-nav, .seller-add, .seller-header .theme-toggle { display: none; }
+  .seller-header .brand { font-size: 0; gap: 0; }
+  .seller-header { flex-wrap: nowrap; }
+  .seller-chip { margin-right: auto; }
+  .seller-mode .seller-main { padding-top: 24px; padding-bottom: 120px; }
+  .seller-bottom-nav { background: color-mix(in srgb, var(--seller-band) 94%, transparent); border-color: var(--seller-band-line); }
+  .seller-bottom-nav a { color: var(--seller-on-muted); }
+  .seller-bottom-nav a[aria-current="page"] { color: #fff; background: rgba(255, 255, 255, .14); }
+  .seller-bottom-nav .seller-count { position: absolute; top: 0; left: calc(50% + 6px); min-width: 18px; height: 18px; font-size: 10px; }
+  .seller-bottom-add svg { width: 34px !important; height: 26px !important; padding: 3px 8px; border-radius: 8px; background: var(--seller-accent); color: #062a1e; box-sizing: content-box; }
+  .seller-stats { grid-template-columns: 1fr 1fr; }
+  .seller-stats div:last-child { grid-column: 1 / -1; }
+  .seller-links > div { grid-template-columns: 1fr 1fr; }
+  .seller-panel { padding: 16px; }
+  .seller-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: 100%; }
+  .seller-tabs button { padding: 0 8px; }
+  .no-shop { padding: 20px; }
+}
+@media (max-width: 420px) { .seller-switch { font-size: 13px; } .seller-entry-slot { width: 0; } }

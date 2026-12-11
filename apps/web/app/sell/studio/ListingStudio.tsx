@@ -30,8 +30,8 @@ const categoryForType: Partial<Record<ProductType, string>> = {
 type SellerState = 'checking' | 'signed-out' | 'none' | 'pending' | 'in_review' | 'verified' | 'rejected' | 'suspended' | 'unavailable';
 
 const sellerNotices: Record<Exclude<SellerState, 'checking' | 'verified'>, { text: string; action?: { label: string; href: string } }> = {
-  'signed-out': { text: 'You can try the studio and preview a listing. To save or publish, sign in and apply to sell.', action: { label: 'Apply to sell', href: '/sell' } },
-  none: { text: 'You can try the studio and preview a listing, but you need an approved seller account to save or publish it.', action: { label: 'Apply to sell', href: '/sell' } },
+  'signed-out': { text: 'You can try the studio and preview a listing. To save or publish, sign in and apply to sell.', action: { label: 'Apply to sell', href: '/sell/apply' } },
+  none: { text: 'You can try the studio and preview a listing, but you need an approved seller account to save or publish it.', action: { label: 'Apply to sell', href: '/sell/apply' } },
   pending: { text: 'We’re checking your seller application. You can save drafts now; you can publish once you’re approved.' },
   in_review: { text: 'We’re checking your seller application. You can save drafts now; you can publish once you’re approved.' },
   rejected: { text: 'Your seller application wasn’t approved, so you can’t save or publish listings. We emailed you the reason.', action: { label: 'Ask for a second look', href: '/help/new?category=seller_decision' } },

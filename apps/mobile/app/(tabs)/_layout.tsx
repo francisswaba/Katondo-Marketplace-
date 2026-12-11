@@ -1,4 +1,6 @@
-import { Tabs } from 'expo-router';
+import { useEffect } from 'react';
+import { Tabs, router } from 'expo-router';
+import { savedMode } from '../../lib/mode';
 import { Text, View } from 'react-native';
 import { useAuth } from '../../lib/auth';
 import { useTheme } from '../../components/kit';
@@ -13,7 +15,15 @@ function Icon({ name, colour }: { name: 'home' | 'saved' | 'messages' | 'cart' |
   return <View style={{ alignItems: 'center' }}><View style={{ width: 10, height: 10, borderRadius: 5, ...line }} /><View style={{ width: 18, height: 8, marginTop: 2, borderTopLeftRadius: 9, borderTopRightRadius: 9, ...line, borderBottomWidth: 0 }} /></View>;
 }
 
+let checkedSavedMode = false;
+
 export default function TabsLayout() {
+  // A seller who left the app in the Seller centre comes back to it (once per app start).
+  useEffect(() => {
+    if (checkedSavedMode) return;
+    checkedSavedMode = true;
+    void savedMode().then((mode) => { if (mode === 'selling') router.replace('/today'); });
+  }, []);
   const { theme } = useTheme();
   const { counts } = useAuth();
   const badge = (value: number) => (value > 0 ? (value > 99 ? '99+' : value) : undefined);
