@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useSignedInUser } from '../lib/useSignedInUser';
+import { markExposed, recordConversion, useVariant } from '../lib/experiments';
 
 /** Quantity, "Add to cart" and "Buy now" on a listing page. Signing in comes first. */
 export default function AddToCart({ listingId, available, isOwnHint }: { listingId: string; available: number; isOwnHint?: boolean }) {
@@ -9,6 +10,8 @@ export default function AddToCart({ listingId, available, isOwnHint }: { listing
   const [quantity, setQuantity] = useState(1);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+  // Experiment add_to_cart_feedback: 'tactile' adds a short vibration and an animated tick.
+  const feedback = useVariant('add_to_cart_feedback');
 
   if (available < 1) return <div className="detail-actions"><button className="button-primary" type="button" disabled>Sold out</button></div>;
 
@@ -18,7 +21,10 @@ export default function AddToCart({ listingId, available, isOwnHint }: { listing
     try {
       await api(`/api/cart/items/${listingId}`, { method: 'PUT', body: { quantity } });
       window.dispatchEvent(new Event('katondo-cart-changed'));
+      recordConversion('added_to_cart', goToCheckout);
       if (goToCheckout) { window.location.href = '/checkout'; return; }
+      markExposed('add_to_cart_feedback');
+      if (feedback === 'tactile') { try { navigator.vibrate?.(15); } catch { /* not supported */ } }
       setMessage({ tone: 'success', text: 'Added to your cart.' });
     } catch (error) {
       setMessage({ tone: 'error', text: (error as Error).message });
@@ -43,6 +49,7 @@ export default function AddToCart({ listingId, available, isOwnHint }: { listing
       </div>
       {message && (
         <p className={`studio-message ${message.tone}`} role="status">
+          {message.tone === 'success' && feedback === 'tactile' && <span className="cart-tick" aria-hidden="true">✓</span>}
           {message.text}{message.tone === 'success' && <> <a href="/cart">View cart</a></>}
         </p>
       )}

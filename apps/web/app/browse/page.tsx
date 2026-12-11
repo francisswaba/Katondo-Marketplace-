@@ -4,6 +4,7 @@ import PatternArt from '../../components/PatternArt';
 import { BottomNav, SiteFooter, SiteHeader } from '../../components/SiteChrome';
 import { getCatalogue } from '../../lib/catalogue';
 import { fallbackMarket } from '../../lib/market';
+import RecordConversion from '../../components/RecordConversion';
 
 type Props = { searchParams: Promise<{ type?: string; q?: string }> };
 
@@ -22,6 +23,7 @@ export default async function BrowsePage({ searchParams }: Props) {
   return (
     <>
       <SiteHeader query={q} />
+      <RecordConversion metric="searched" when={Boolean(query)} />
       <main className="shell">
         <div className="browse-head">
           <h1>{heading}</h1>

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text, Vibration, View } from 'react-native';
+import { markExposed, recordConversion, useVariant } from '../lib/experiments';
 import { useAuth } from '../lib/auth';
 import { useTheme } from './kit';
 import { Button, Notice, go } from './ui';
@@ -11,6 +12,8 @@ export default function AddToCart({ listingId, available }: { listingId: string;
   const [quantity, setQuantity] = useState(1);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+  // Experiment add_to_cart_feedback: 'tactile' adds a short vibration and a tick.
+  const feedback = useVariant('add_to_cart_feedback');
 
   if (available < 1) return <Button label="Sold out" disabled onPress={() => undefined} style={{ marginTop: 24 }} />;
 
@@ -20,8 +23,11 @@ export default function AddToCart({ listingId, available }: { listingId: string;
     try {
       await api(`/api/cart/items/${listingId}`, { method: 'PUT', body: { quantity } });
       refreshCounts();
+      recordConversion('added_to_cart');
       if (checkout) { go('/checkout'); return; }
-      setMessage({ tone: 'success', text: 'Added to your cart.' });
+      markExposed('add_to_cart_feedback');
+      if (feedback === 'tactile') Vibration.vibrate(15);
+      setMessage({ tone: 'success', text: feedback === 'tactile' ? '✓  Added to your cart.' : 'Added to your cart.' });
     } catch (failure) { setMessage({ tone: 'error', text: (failure as Error).message }); } finally { setBusy(false); }
   }
 

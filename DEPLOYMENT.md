@@ -62,6 +62,7 @@ This repository now has a deployment path for the web storefront on Netlify and 
 | `SELLER_TERMS_VERSION` / `SELLER_TERMS_URL` | Exact published seller terms version and HTTPS URL |
 | `PRIVACY_NOTICE_VERSION` / `PRIVACY_NOTICE_URL` | Exact published privacy notice version and HTTPS URL |
 | `ACTIVITY_IP_HASH_SECRET` | Long random secret required before enabling technical-context collection |
+| `EXPERIMENT_UNIT_SECRET` | Optional. Long random secret for hashing A/B experiment visitors; falls back to `ACTIVITY_IP_HASH_SECRET`. Don't change it while an experiment runs (visitors would be counted twice). |
 
 `PORT` is supplied by Railway. `API_PORT` is only a local-development fallback. The public web build also needs `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_AUTH_AUTHORITY`, `NEXT_PUBLIC_AUTH_CLIENT_ID`, `NEXT_PUBLIC_AUTH_ACCOUNT_URL`, and the registered callback/logout URLs set in Netlify. `AUTH_ACCOUNT_URL` and `NEXT_PUBLIC_AUTH_ACCOUNT_URL` must identify the same provider-controlled HTTPS self-service account page where human users can update passwords, recovery methods, MFA and verified contact details. Register `https://<site>/auth/callback` as the OIDC callback and `https://<site>/sell` as the post-logout URL. Public OIDC client settings are not client secrets; never place a confidential client secret in a `NEXT_PUBLIC_*` variable.
 

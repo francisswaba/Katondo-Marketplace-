@@ -100,6 +100,21 @@ export async function personAllowsMeasurement(pool: Pool, userId: string | null 
   }
 }
 
+/**
+ * Both switches at once (the marketplace one in /admin and the person's own), for
+ * stores other than analytics.events that follow the same rules, such as experiments.
+ */
+export async function measurementAllowed(pool: Pool, side: 'buyer' | 'seller', userId: string | null | undefined): Promise<boolean> {
+  try {
+    const settings = await collectionSettings(pool);
+    if (!settings?.[side === 'seller' ? 'collect_seller_activity' : 'collect_buyer_activity']) return false;
+  } catch (error) {
+    console.error('Activity collection settings lookup failed', error);
+    return false;
+  }
+  return personAllowsMeasurement(pool, userId);
+}
+
 /** Called when someone changes the setting, so it takes effect immediately. */
 export function forgetMeasurementChoice(userId: string) {
   measurementCache.delete(userId);

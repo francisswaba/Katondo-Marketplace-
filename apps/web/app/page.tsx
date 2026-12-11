@@ -1,5 +1,5 @@
-import { productTypes } from '@katondo/contracts';
 import ListingFeed from '../components/ListingFeed';
+import TypeRail from '../components/TypeRail';
 import PatternArt from '../components/PatternArt';
 import { BottomNav, SiteFooter, SiteHeader } from '../components/SiteChrome';
 import { getCatalogue, getFeatures } from '../lib/catalogue';
@@ -35,14 +35,7 @@ export default async function Home() {
           </div>
         </section>
 
-        <nav className="type-rail" aria-label="Shop by type">
-          {productTypes.map((type) => (
-            <a key={type.id} href={`/browse?type=${type.id}`} className="type-chip">
-              <span className="type-swatch"><PatternArt type={type.id} label="" /></span>
-              {type.label}
-            </a>
-          ))}
-        </nav>
+        <TypeRail />
 
         {features.auctions || features.live ? (
           <a className="live-strip live-strip-link" href={features.live ? '/live' : '/auctions'}>

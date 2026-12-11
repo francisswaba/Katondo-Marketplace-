@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
-import { productTypes, type CatalogueResponse, type FeatureFlags } from '@katondo/contracts';
+import { focusedTypeIds, productTypes, type CatalogueResponse, type FeatureFlags } from '@katondo/contracts';
+import { recordConversion, useVariant } from '../../lib/experiments';
 import AccountButton from '../../components/AccountButton';
 import ListingTile from '../../components/ListingTile';
 import { go } from '../../components/ui';
@@ -17,6 +18,9 @@ export default function MarketplaceHome() {
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
   const [features, setFeatures] = useState<FeatureFlags | null>(null);
+  // Experiment home_category_choices (Hick's law): 'focused' shows five types and More.
+  const typeChoice = useVariant('home_category_choices', { exposeOnRender: true });
+  const shownTypes = typeChoice === 'focused' ? productTypes.filter((type) => (focusedTypeIds as readonly string[]).includes(type.id)) : productTypes;
   useEffect(() => { void fetchJson<FeatureFlags>('/api/features').then(setFeatures); }, []);
   const countryName = catalogue?.market.countryName || process.env.EXPO_PUBLIC_DEPLOYMENT_COUNTRY_NAME || 'Zambia';
   const locale = catalogue?.market.locale || process.env.EXPO_PUBLIC_DEFAULT_LOCALE || 'en-ZM';
@@ -52,12 +56,17 @@ export default function MarketplaceHome() {
         </View>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 16 }}>
-          {productTypes.map((type) => (
-            <Pressable key={type.id} accessibilityRole="link" style={s.typeChip} onPress={() => go(`/browse?type=${type.id}`)}>
+          {shownTypes.map((type) => (
+            <Pressable key={type.id} accessibilityRole="link" style={s.typeChip} onPress={() => { recordConversion('category_clicked'); go(`/browse?type=${type.id}`); }}>
               <View style={{ width: 26, height: 26, borderRadius: 13, overflow: 'hidden' }}><TypeArt type={type.id} height={26} radius={13} /></View>
               <Text style={s.typeChipText}>{type.label}</Text>
             </Pressable>
           ))}
+          {typeChoice === 'focused' && (
+            <Pressable accessibilityRole="link" style={s.typeChip} onPress={() => { recordConversion('category_clicked'); go('/browse'); }}>
+              <Text style={s.typeChipText}>More types</Text>
+            </Pressable>
+          )}
         </ScrollView>
 
         <Pressable accessibilityRole={features?.live || features?.auctions ? 'link' : undefined} disabled={!features?.live && !features?.auctions} onPress={() => go(features?.live ? '/live' : '/auctions')} style={s.live}>

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { adminFetch, useVisiblePolling } from './adminKit';
 
-export type TabId = 'overview' | 'sellers' | 'orders' | 'money' | 'live' | 'support' | 'people' | 'platform';
+export type TabId = 'overview' | 'sellers' | 'orders' | 'money' | 'live' | 'support' | 'experiments' | 'people' | 'platform';
 type Summary = {
   generatedAt: string;
   sellers: { waiting: number; overDay: number } | null;

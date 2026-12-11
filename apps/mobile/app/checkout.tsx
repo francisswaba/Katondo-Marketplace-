@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
+import { markExposed, recordConversion, useVariant } from '../lib/experiments';
+
+const waitSteps = ['Checking stock…', 'Reserving your items…', 'Telling the seller…', 'Almost done…'];
 import { Text, View } from 'react-native';
 import { router } from 'expo-router';
 import type { FeatureFlags } from '@katondo/contracts';
@@ -21,6 +24,15 @@ export default function CheckoutScreen() {
   const [accepted, setAccepted] = useState(false);
   const [error, setError] = useState('');
   const [placing, setPlacing] = useState(false);
+  // Experiment checkout_wait_messages: 'steps' says what is happening while the order is placed.
+  const waitStyle = useVariant('checkout_wait_messages');
+  const [step, setStep] = useState(0);
+  useEffect(() => { recordConversion('checkout_started'); }, []);
+  useEffect(() => {
+    if (!placing || waitStyle !== 'steps') { setStep(0); return; }
+    const timer = setInterval(() => setStep((current) => Math.min(current + 1, waitSteps.length - 1)), 900);
+    return () => clearInterval(timer);
+  }, [placing, waitStyle]);
   const [payments, setPayments] = useState(false);
   const [method, setMethod] = useState<'katondo' | 'direct'>('direct');
   useEffect(() => { void fetchJson<FeatureFlags>('/api/features').then((flags) => { if (flags?.payments) { setPayments(true); setMethod('katondo'); } }); }, []);
@@ -54,6 +66,7 @@ export default function CheckoutScreen() {
 
   async function place() {
     setPlacing(true); setError('');
+    markExposed('checkout_wait_messages');
     try {
       const result = await api<{ orders: Array<{ id: string; reference: string }>; checkoutId: string | null; paymentRequired?: boolean }>('/api/checkout', {
         method: 'POST',
@@ -63,6 +76,7 @@ export default function CheckoutScreen() {
         },
       });
       refreshCounts();
+      recordConversion('order_placed');
       router.replace(result.paymentRequired && result.checkoutId ? `/pay/${result.checkoutId}` : `/orders?placed=${result.orders.map((order) => order.reference).join(',')}`);
     } catch (failure) { setError((failure as Error).message); setPlacing(false); }
   }
@@ -128,7 +142,7 @@ export default function CheckoutScreen() {
       <View style={{ marginTop: 8 }}><Check checked={accepted} onChange={setAccepted}>I understand I’ll pay the seller directly</Check></View>
       </>}
       {error ? <Notice tone="error">{error}</Notice> : null}
-      <Button label={placing ? 'Placing your order…' : method === 'katondo' ? `Continue to pay ${money(totals.items + totals.delivery, cart.currency)}` : cart.sellers.length > 1 ? `Place ${cart.sellers.length} orders` : 'Place order'} busy={placing} disabled={(method === 'direct' && !accepted) || !phone.trim()} onPress={() => void place()} style={{ marginTop: 16 }} />
+      <Button label={placing ? (waitStyle === 'steps' ? waitSteps[step] : 'Placing your order…') : method === 'katondo' ? `Continue to pay ${money(totals.items + totals.delivery, cart.currency)}` : cart.sellers.length > 1 ? `Place ${cart.sellers.length} orders` : 'Place order'} busy={placing} disabled={(method === 'direct' && !accepted) || !phone.trim()} onPress={() => void place()} style={{ marginTop: 16 }} />
       <P muted small style={{ marginTop: 8, textAlign: 'center' }}>{method === 'katondo' ? 'Next, you approve the payment on your phone with your mobile money PIN.' : 'Nothing is charged now. Sellers have 3 days to confirm.'}</P>
     </Screen>
   );

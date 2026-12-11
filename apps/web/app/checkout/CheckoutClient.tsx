@@ -1,10 +1,13 @@
 'use client';
 
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { markExposed, recordConversion, useVariant } from '../../lib/experiments';
 import { apiUrl } from '../../lib/catalogue';
 import { money, type Cart } from '../../lib/orders';
 import LocationPicker, { type Pin } from '../../components/LocationPicker';
 import { useSignedInUser } from '../../lib/useSignedInUser';
+
+const waitSteps = ['Checking stock…', 'Reserving your items…', 'Telling the seller…', 'Almost done…'];
 
 type Choice = { fulfilment: 'collection' | 'seller_delivery' | 'platform_delivery'; address: string; placeId: string; note: string; pin: Pin | null; landmark: string };
 type Place = { id: string; province: string; district: string };
@@ -18,6 +21,15 @@ export default function CheckoutClient({ payments = false }: { payments?: boolea
   const [method, setMethod] = useState<'katondo' | 'direct'>(payments ? 'katondo' : 'direct');
   const [error, setError] = useState('');
   const [placing, setPlacing] = useState(false);
+  // Experiment checkout_wait_messages: 'steps' says what is happening while the order is placed.
+  const waitStyle = useVariant('checkout_wait_messages');
+  const [step, setStep] = useState(0);
+  useEffect(() => { recordConversion('checkout_started'); }, []);
+  useEffect(() => {
+    if (!placing || waitStyle !== 'steps') { setStep(0); return; }
+    const timer = window.setInterval(() => setStep((current) => Math.min(current + 1, waitSteps.length - 1)), 900);
+    return () => window.clearInterval(timer);
+  }, [placing, waitStyle]);
   const [places, setPlaces] = useState<Place[]>([]);
 
   useEffect(() => {
@@ -68,6 +80,7 @@ export default function CheckoutClient({ payments = false }: { payments?: boolea
   async function place(event: FormEvent) {
     event.preventDefault();
     setPlacing(true); setError('');
+    markExposed('checkout_wait_messages');
     try {
       const result = await api<{ orders: Array<{ id: string; reference: string }>; checkoutId: string | null; paymentRequired?: boolean }>('/api/checkout', {
         method: 'POST',
@@ -85,6 +98,7 @@ export default function CheckoutClient({ payments = false }: { payments?: boolea
         },
       });
       window.dispatchEvent(new Event('katondo-cart-changed'));
+      recordConversion('order_placed', true);
       window.location.href = result.paymentRequired && result.checkoutId
         ? `/pay/${result.checkoutId}`
         : `/orders?placed=${result.orders.map((order) => order.reference).join(',')}`;
@@ -180,7 +194,7 @@ export default function CheckoutClient({ payments = false }: { payments?: boolea
           </>
         )}
         {error && <p className="studio-message error" role="alert">{error}</p>}
-        <button className="button-primary" type="submit" disabled={placing || (method === 'direct' && !accepted)}>{placing ? 'Placing your order…' : method === 'katondo' ? `Continue to pay ${money(totals.items + totals.delivery, cart.currency)}` : cart.sellers.length > 1 ? `Place ${cart.sellers.length} orders` : 'Place order'}</button>
+        <button className="button-primary" type="submit" disabled={placing || (method === 'direct' && !accepted)}>{placing ? (waitStyle === 'steps' ? waitSteps[step] : 'Placing your order…') : method === 'katondo' ? `Continue to pay ${money(totals.items + totals.delivery, cart.currency)}` : cart.sellers.length > 1 ? `Place ${cart.sellers.length} orders` : 'Place order'}</button>
         <p className="summary-small">{method === 'katondo' ? 'Next, you approve the payment on your phone with your mobile money PIN.' : 'Nothing is charged now. Sellers have 3 days to confirm.'}</p>
       </aside>
     </form>

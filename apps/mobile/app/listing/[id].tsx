@@ -10,6 +10,7 @@ import Countdown from '../../components/Countdown';
 import type { Auction } from '../../lib/auctions';
 import { money } from '../../lib/orders';
 import { BrandMark, Stars, TypeArt, fetchJson, photoAt, formatPrice, ratingLabel, rounded, useTheme, type Theme } from '../../components/kit';
+import { recordConversion } from '../../lib/experiments';
 
 export default function ListingScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -31,6 +32,7 @@ export default function ListingScreen() {
     setData(listing);
     if (flags?.auctions && listing) { const open = await fetchJson<{ auction: Auction | null }>(`/api/listings/${encodeURIComponent(String(id))}/auction`); setAuction(open?.auction && ['live', 'scheduled'].includes(open.auction.status) ? open.auction : null); }
     setState(listing ? 'ready' : 'missing');
+    if (listing) recordConversion('listing_viewed');
     const sellerId = listing?.listing.sellerId;
     setReviews(sellerId ? await fetchJson<ShopReviewsResponse>(`/api/shops/${sellerId}/reviews`) : null);
   }, [id]);

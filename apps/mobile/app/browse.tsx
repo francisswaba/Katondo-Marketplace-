@@ -6,6 +6,7 @@ import ListingTile from '../components/ListingTile';
 import Screen from '../components/Screen';
 import { TypeArt, fetchJson, useTheme } from '../components/kit';
 import { Empty, H1, Loading, P } from '../components/ui';
+import { recordConversion } from '../lib/experiments';
 
 export default function BrowseScreen() {
   const params = useLocalSearchParams<{ q?: string; type?: string; category?: string }>();
@@ -18,6 +19,7 @@ export default function BrowseScreen() {
 
   const load = () => fetchJson<CatalogueResponse>('/api/catalogue').then(setCatalogue);
   useEffect(() => { void load(); }, []);
+  useEffect(() => { if (params.q?.trim()) recordConversion('searched'); }, [params.q]);
 
   const shown = useMemo(() => {
     const words = query.trim().toLowerCase();
@@ -33,7 +35,7 @@ export default function BrowseScreen() {
     <Screen refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }}>
       <H1>Browse</H1>
       <View style={{ borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.line, paddingHorizontal: 16, marginTop: 4 }}>
-        <TextInput value={query} onChangeText={setQuery} placeholder="Search cars, phones, chitenge…" placeholderTextColor={theme.muted} accessibilityLabel="Search" returnKeyType="search" clearButtonMode="while-editing" style={{ height: 50, fontSize: 16, color: theme.ink }} />
+        <TextInput value={query} onChangeText={setQuery} placeholder="Search cars, phones, chitenge…" placeholderTextColor={theme.muted} accessibilityLabel="Search" returnKeyType="search" onSubmitEditing={() => { if (query.trim()) recordConversion('searched'); }} clearButtonMode="while-editing" style={{ height: 50, fontSize: 16, color: theme.ink }} />
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 16 }}>
         <Pressable accessibilityRole="button" accessibilityState={{ selected: !type }} style={chip(!type)} onPress={() => setType(null)}><Text style={chipText(!type)}>All</Text></Pressable>

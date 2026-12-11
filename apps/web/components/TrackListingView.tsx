@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { track } from '../lib/analytics';
+import { recordConversion } from '../lib/experiments';
 
 /**
  * Records that a listing page was opened. Draws nothing.
@@ -26,6 +27,7 @@ export default function TrackListingView({ listingId, sellerId, categoryId, sour
       categoryId: categoryId ?? undefined,
       properties: { source: source ?? 'direct' },
     });
+    recordConversion('listing_viewed');
   }, [listingId, sellerId, categoryId, source]);
 
   return null;

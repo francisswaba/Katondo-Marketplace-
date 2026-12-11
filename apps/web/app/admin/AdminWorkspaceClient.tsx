@@ -20,6 +20,7 @@ import SellerApplicationsPanel from './SellerApplicationsPanel';
 import StaffDirectoryPanel from './StaffDirectoryPanel';
 import RecentActivityPanel from './RecentActivityPanel';
 import MoneyChecksPanel from './MoneyChecksPanel';
+import ExperimentsPanel from './ExperimentsPanel';
 import OverviewPanel, { type TabId } from './OverviewPanel';
 
 type Capabilities = {
@@ -51,6 +52,8 @@ type Capabilities = {
   manageDeliveryMoney?: boolean;
   viewPayments?: boolean;
   managePayments?: boolean;
+  viewExperiments?: boolean;
+  manageExperiments?: boolean;
 };
 
 type StaffSession = {
@@ -167,6 +170,7 @@ export default function AdminWorkspaceClient() {
     { id: 'money', label: 'Money', show: Boolean(caps.viewPayments) },
     { id: 'live', label: 'Live and auctions', show: Boolean(caps.viewAuctions || caps.viewLive) },
     { id: 'support', label: 'Help and reviews', show: Boolean(caps.viewSupportCases || caps.handleMessageReports || caps.viewReviews) },
+    { id: 'experiments', label: 'Experiments', show: Boolean(caps.viewExperiments) },
     { id: 'people', label: 'People', show: caps.viewStaff || canSeeAgents },
     { id: 'platform', label: 'Platform', show: caps.viewReleaseControls || caps.manageActivity || caps.viewActivity },
   ] as const).filter((item) => item.show).map(({ id, label }) => ({ id, label })) : [];
@@ -309,6 +313,8 @@ export default function AdminWorkspaceClient() {
       {tab === 'support' && caps.viewSupportCases && <SupportQueuePanel token={token} canHandle={Boolean(caps.handleSupportCases)} />}
       {tab === 'support' && caps.handleMessageReports && <ConversationReportsPanel token={token} />}
       {tab === 'support' && caps.viewReviews && <ReviewModerationPanel token={token} canModerate={Boolean(caps.moderateReviews)} />}
+
+      {tab === 'experiments' && caps.viewExperiments && <ExperimentsPanel token={token} />}
 
       {tab === 'people' && caps.viewStaff && <StaffAccessPanel token={token} canManage={Boolean(caps.manageStaff)} />}
       {tab === 'people' && caps.viewStaff && <StaffDirectoryPanel token={token} canManage={Boolean(caps.manageStaff)} />}

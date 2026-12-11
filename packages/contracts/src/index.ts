@@ -501,3 +501,5 @@ export function parseStaffNumber(input: string): StaffNumberCheck {
   if (expected !== compact[6]) return { ok: false, reason: 'typo' };
   return { ok: true, staffNumber: `S-${body.slice(0, 4)}-${body.slice(4)}${compact[6]}` };
 }
+
+export * from './experiments.js';

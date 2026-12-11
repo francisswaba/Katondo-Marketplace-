@@ -91,6 +91,8 @@ export function capabilitiesForRoles(roles: UserRole[]) {
     manageDeliveryMoney: has('super_administrator', 'administrator', 'finance_operator'),
     viewPayments: has('super_administrator', 'administrator', 'finance_operator', 'auditor'),
     managePayments: has('super_administrator', 'finance_operator'),
+    viewExperiments: has('super_administrator', 'administrator', 'platform_operator', 'auditor'),
+    manageExperiments: has('super_administrator', 'administrator', 'platform_operator'),
   };
 }
 
