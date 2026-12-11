@@ -56,6 +56,7 @@ This repository now has a deployment path for the web storefront on Netlify and 
 | `AUTH_STAFF_AUTH_CONTEXT` | Optional. Entra Conditional Access authentication context ID (e.g. `c1`) that the staff workspace requires; leave unset until the policy exists in Entra |
 | `CHECKOUT_ENABLED` | `true` turns on cart, checkout and orders (on since 2026-11-30) |
 | `PUBLIC_WEB_URL` | Website address used in email links, e.g. `https://katondo.netlify.app` |
+| `PUBLIC_WEB_URL_ALT` | Optional second website address (e.g. `https://katondoweb-production.up.railway.app`). Email buttons keep `PUBLIC_WEB_URL`; each also gets a small "Link not working? Open it here instead" link to the same page at this address. |
 | `ACCOUNT_RECOVERY_HOLD_HOURS` | Hours a lost-email recovery waits before staff may approve it (default `72`) |
 | `PRIVACY_REQUEST_RESPONSE_DAYS` | Days to answer a personal-data request (default `30`; confirm the legal deadline with counsel) |
 | `SELLER_DATA_PROCESSING_APPROVED` | `true` only after the data-processing release gate passes |

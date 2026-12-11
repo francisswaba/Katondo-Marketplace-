@@ -45,6 +45,16 @@ export function emailEnabled() {
 }
 
 const webUrl = () => (process.env.PUBLIC_WEB_URL || 'http://localhost:3000').replace(/\/$/, '');
+/**
+ * Optional second address for the website (PUBLIC_WEB_URL_ALT, e.g. the Railway copy). When set, every
+ * email button that points at the website also gets a plain "open it here instead" link to the same page there.
+ */
+const altWebUrl = () => (process.env.PUBLIC_WEB_URL_ALT || '').replace(/\/$/, '');
+function alternativeLink(href: string): string | null {
+  const alt = altWebUrl();
+  if (!alt || alt === webUrl() || !href.startsWith(webUrl())) return null;
+  return `${alt}${href.slice(webUrl().length)}`;
+}
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Queues an email. Never throws: a notification failing must not break the action that caused it. */
@@ -438,14 +448,21 @@ export function summarizeEmail(template: EmailTemplate, params: Params) {
 export function renderEmail(template: EmailTemplate, params: Params) {
   const { subject, blocks, optional } = compose(template, params);
   const plainText = [
-    ...blocks.map((block) => 'p' in block ? block.p : 'quote' in block ? block.quote.split('\n').map((line) => `> ${line}`).join('\n') : `${block.button.label}: ${block.button.href}`),
+    ...blocks.map((block) => {
+      if ('p' in block) return block.p;
+      if ('quote' in block) return block.quote.split('\n').map((line) => `> ${line}`).join('\n');
+      const alt = alternativeLink(block.button.href);
+      return `${block.button.label}: ${block.button.href}${alt ? `\nLink not working? Open it here instead: ${alt}` : ''}`;
+    }),
     '—',
     footerText(optional),
   ].join('\n\n');
   const body = blocks.map((block) => {
     if ('p' in block) return `<p style="margin:0 0 16px">${escapeHtml(block.p)}</p>`;
     if ('quote' in block) return `<div style="margin:0 0 16px;padding:14px 16px;border-left:3px solid #0f7a55;background:#f1f6f3;border-radius:6px;white-space:pre-wrap">${escapeHtml(block.quote)}</div>`;
-    return `<p style="margin:8px 0 20px"><a href="${escapeHtml(block.button.href)}" style="display:inline-block;padding:12px 20px;border-radius:999px;background:#0f7a55;color:#ffffff;font-weight:600;text-decoration:none">${escapeHtml(block.button.label)}</a></p>`;
+    const alt = alternativeLink(block.button.href);
+    const button = `<p style="margin:8px 0 ${alt ? '8px' : '20px'}"><a href="${escapeHtml(block.button.href)}" style="display:inline-block;padding:12px 20px;border-radius:999px;background:#0f7a55;color:#ffffff;font-weight:600;text-decoration:none">${escapeHtml(block.button.label)}</a></p>`;
+    return alt ? `${button}<p style="margin:0 0 20px;font-size:13px;color:#5d6f66">Link not working? <a href="${escapeHtml(alt)}" style="color:#0f7a55">Open it here instead</a>.</p>` : button;
   }).join('');
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(subject)}</title></head>
 <body style="margin:0;padding:24px 12px;background:#f4f7f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#10231a;font-size:16px;line-height:1.55">
