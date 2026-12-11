@@ -1,10 +1,12 @@
+# Applies to every Railway service built from this repo. scripts/railway.mjs picks the
+# website's commands for @katondo/web and the API's for everything else.
 [build]
 builder = "RAILPACK"
-buildCommand = "npm run build:api"
+buildCommand = "node scripts/railway.mjs build"
 
 [deploy]
-startCommand = "npm run start:api"
-preDeployCommand = ["npm run db:migrate:deploy"]
+startCommand = "node scripts/railway.mjs start"
+preDeployCommand = ["node scripts/railway.mjs predeploy"]
 healthcheckPath = "/health"
 restartPolicyType = "ON_FAILURE"
 restartPolicyMaxRetries = 3
